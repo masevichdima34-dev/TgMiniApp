@@ -1120,16 +1120,21 @@
       else state.members.push(record);
     }
 
-    function confirmWelcomeEntry() {
-      state.acceptedWelcome = true;
-      upsertMeInMembers();
-      saveState();
-      document.getElementById('welcomeModal')?.classList.add('hidden');
-      renderAll();
-      showToast('Вход подтверждён');
-      hapticImpact('medium');
-    }
+    async function confirmWelcomeEntry() {
+  state.acceptedWelcome = true;
+  upsertMeInMembers();
+  saveState();
 
+  if (typeof saveCurrentMember === 'function') {
+    await saveCurrentMember();
+  }
+
+  document.getElementById('welcomeModal')?.classList.add('hidden');
+  renderAll();
+  showToast('Вход подтверждён');
+  hapticImpact('medium');
+    }
+    
     function resetWelcomeConsent() {
       if (!isAdmin()) return;
       state.acceptedWelcome = false;
@@ -1138,33 +1143,39 @@
     }
 
     function renderWelcomeModal() {
-      const modal = document.getElementById('welcomeModal');
-      if (!modal) return;
-      modal.classList.toggle('hidden', !!state.acceptedWelcome);
-    }
+  const modal = document.getElementById('welcomeModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', !!state.acceptedWelcome);
+}
 
-    function saveProfileCountry() {
-      const input = document.getElementById('inputCountry');
-      if (!input) return;
-      const cleaned = limitGraphemes(input.value.trim(), 24);
-      state.profile.country = cleaned;
-      input.value = cleaned;
-      const counter = document.getElementById('countryCounter');
-      if (counter) counter.textContent = `${countGraphemes(cleaned)}/24`;
-      upsertMeInMembers();
-      saveState();
-      renderMembers();
-      showToast('Страна сохранена');
-      hapticImpact('light');
-    }
-
-    function setMyPlayStatus(status) {
-      state.profile.playStatus = status === 'not_playing' ? 'not_playing' : 'playing';
-      upsertMeInMembers();
-      saveState();
-      renderAll();
-      hapticImpact('light');
-    }
+async function saveProfileCountry() {
+  const input = document.getElementById('inputCountry');
+  if (!input) return;
+  const cleaned = limitGraphemes(input.value.trim(), 24);
+  state.profile.country = cleaned;
+  input.value = cleaned;
+  const counter = document.getElementById('countryCounter');
+  if (counter) counter.textContent = `${countGraphemes(cleaned)}/24`;
+  upsertMeInMembers();
+  saveState();
+  if (typeof saveCurrentMember === 'function') {
+    await saveCurrentMember();
+  }
+  renderMembers();
+  showToast('Страна сохранена');
+  hapticImpact('light');
+}
+  
+      async function setMyPlayStatus(status) {
+  state.profile.playStatus = status === 'not_playing' ? 'not_playing' : 'playing';
+  upsertMeInMembers();
+  saveState();
+  if (typeof saveCurrentMember === 'function') {
+    await saveCurrentMember();
+  }
+  renderAll();
+  hapticImpact('light');
+      }
 
     function toggleAdminRole(id) {
       if (!isAdmin()) return;

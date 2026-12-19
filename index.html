@@ -1659,19 +1659,30 @@ sb.channel('rp-sync')
   }
 
   async function saveCurrentMember() {
-    const u = window.Telegram?.WebApp?.initDataUnsafe?.user;
-    const tgId = u?.id ?? Number(localStorage.getItem('demo_tg_id') || (localStorage.setItem('demo_tg_id', String(Date.now() % 1e9)), localStorage.getItem('demo_tg_id')));
-    const country = document.getElementById('inputCountry')?.value?.trim() || '';
-    const { error } = await sb.from('members').upsert({
+  const u = window.Telegram?.WebApp?.initDataUnsafe?.user;
+  const tgId = u?.id ?? Number(localStorage.getItem('demo_tg_id') || 0);
+  if (!tgId) return;
+
+  const countryInput = document.getElementById('inputCountry')?.value?.trim();
+  const country = countryInput || state?.profile?.country || '';
+  const playStatus = state?.profile?.playStatus || 'playing';
+
+  const { error } = await sb.from('members').upsert(
+    {
       tg_id: tgId,
       username: u?.username || null,
       name: [u?.first_name, u?.last_name].filter(Boolean).join(' ') || `Игрок ${tgId}`,
       country,
-      status: 'playing'
-    }, { onConflict: 'tg_id' });
-    if (error) return alert(error.message);
-    await loadMembers();
-  }
+      play_status: playStatus,
+      status: playStatus,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: 'tg_id' }
+  );
+
+  if (error) return alert(error.message);
+  if (typeof loadMembers === 'function') await loadMembers();
+  } 
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('button, [role="button"]');

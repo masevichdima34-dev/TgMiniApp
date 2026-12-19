@@ -472,3 +472,16 @@
           <button onclick="openPage('page-admin')" class="ios-row ios-row-btn w-full text-left gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-8 h-8 rounded-[9px] bg-[#FF3B30] text-white flex items-center justify-center shrin
+                </main>
+<nav class="ios-tabbar flex items-center justify-around">
+  <button type="button" class="tab-btn active" onclick="switchTab('tab-main', this)">Основное</button>
+  <button type="button" class="tab-btn" onclick="switchTab('tab-map', this)">Карта</button>
+  <button type="button" class="tab-btn" onclick="switchTab('tab-profile', this)">Профиль</button>
+</nav>
+<script>
+function switchTab(id, btn) {
+  document.querySelectorAll('section[id^="tab-"]').forEach(s => s.classList.toggle('hidden', s.id !== id));
+  document.querySelectorAll('.ios-tabbar .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+}
+</script>
+                

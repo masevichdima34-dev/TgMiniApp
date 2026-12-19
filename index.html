@@ -6,6 +6,7 @@
   <title>RP Mini App</title>
   <!-- Telegram WebApp SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Inter Font -->
@@ -1596,5 +1597,46 @@
       syncTelegramBackButton();
     }
   </script>
+  const sb = window.supabase.createClient(
+  'https://cbophzwiduwxvaenzkkr.supabase.co',
+  'sb_publishable_6zTylB25uT9uGCgbzXlezA_yM2PenlB'
+);
+
+async function syncAll() {
+  const { data: mapRow } = await sb
+    .from('app_state')
+    .select('value')
+    .eq('key', 'map_state')
+    .maybeSingle();
+
+  const url = mapRow?.value?.image_url || mapRow?.value || '';
+  const img = document.getElementById('mapImageEl');
+  if (img && url) {
+    const sep = String(url).includes('?') ? '&' : '?';
+    img.src = `${url}${sep}v=${mapRow?.value?.updated_at || Date.now()}`;
+    img.classList.remove('hidden');
+  }
+
+  const { data: members } = await sb
+    .from('members')
+    .select('*')
+    .order('id', { ascending: true });
+
+  const html = (members || []).map(m =>
+    `<div class="ios-row"><span>${m.name || m.username || 'Игрок'} — ${m.country || 'Без страны'}</span><span>${m.status || 'playing'}</span></div>`
+  ).join('');
+
+  ['shared-members-list', 'public-members-list'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  });
+}
+
+sb.channel('rp-sync')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, syncAll)
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, syncAll)
+  .subscribe();
+
+syncAll();
 </body>
 </html>

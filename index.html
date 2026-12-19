@@ -1238,9 +1238,13 @@ async function saveProfileCountry() {
     }
 
     function renderMembers() {
-      const activeMembers = state.members.filter(m => !m.banned);
-      const bannedMembers = state.members.filter(m => m.banned);
+      const sourceMembers = (Array.isArray(window.remoteMembers) && window.remoteMembers.length > 0)
+  ? window.remoteMembers
+  : (Array.isArray(state.members) ? state.members : []);
 
+const activeMembers = sourceMembers.filter(m => !m.banned);
+const bannedMembers = sourceMembers.filter(m => m.banned);
+      
       const pubSub = document.getElementById('publicMembersCountSub');
       if (pubSub) pubSub.textContent = `${activeMembers.length} активных`;
 
@@ -1253,7 +1257,7 @@ async function saveProfileCountry() {
       // 1. Public Read-Only List
       const publicContainer = document.getElementById('publicMembersContainer');
       if (publicContainer) {
-        if (!activeMembers.length) {
+        
           publicContainer.innerHTML = `<div class="p-6 text-center text-[13px] text-[var(--text-secondary)]">Пока нет участников</div>`;
         } else {
           publicContainer.innerHTML = activeMembers.map(m => {

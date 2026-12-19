@@ -1,464 +1,152 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>RP Mini App</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Telegram WebApp SDK -->
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <!-- Inter Font -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <style>
-    :root {
-      --bg-primary: #F2F2F7;
-      --bg-secondary: #FFFFFF;
-      --bg-tertiary: #E5E5EA;
-      --text-primary: #000000;
-      --text-secondary: #8E8E93;
-      --separator: rgba(60, 60, 67, 0.16);
-      --accent: #007AFF;
-      --danger: #FF3B30;
-      --success: #34C759;
-      --warning: #FF9500;
-      --glass-bg: rgba(242, 242, 247, 0.80);
-      --tab-bg: rgba(255, 255, 255, 0.88);
-      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
-      --seg-bg: rgba(118, 118, 128, 0.12);
-      --seg-active: #FFFFFF;
-    }
-
-    html.dark {
-      --bg-primary: #000000;
-      --bg-secondary: #1C1C1E;
-      --bg-tertiary: #2C2C2E;
-      --text-primary: #FFFFFF;
-      --text-secondary: #8E8E93;
-      --separator: rgba(84, 84, 88, 0.45);
-      --accent: #0A84FF;
-      --danger: #FF453A;
-      --success: #30D158;
-      --warning: #FF9F0A;
-      --glass-bg: rgba(28, 28, 30, 0.82);
-      --tab-bg: rgba(28, 28, 30, 0.90);
-      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
-      --seg-bg: rgba(118, 118, 128, 0.24);
-      --seg-active: #636366;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    input, textarea {
-      user-select: text;
-    }
-
-    body {
-      margin: 0;
-      padding: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
-      background-color: var(--bg-primary);
-      color: var(--text-primary);
-      overflow-x: hidden;
-      min-height: 100vh;
-      transition: background-color 0.25s ease, color 0.25s ease;
-    }
-
-    /* Disable all animations when user toggles Animations OFF */
-    body.no-animations,
-    body.no-animations *,
-    body.no-animations *::before,
-    body.no-animations *::after {
-      transition: none !important;
-      animation: none !important;
-    }
-
-    .ios-header {
-      background-color: var(--glass-bg);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-bottom: 0.5px solid var(--separator);
-    }
-
-    .ios-tabbar {
-      background-color: var(--tab-bg);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-top: 0.5px solid var(--separator);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-
-    .ios-card {
-      background-color: var(--bg-secondary);
-      border-radius: 14px;
-      box-shadow: var(--shadow-card);
-      overflow: hidden;
-    }
-
-    .ios-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 13px 16px;
-      min-height: 48px;
-      position: relative;
-      transition: background-color 0.15s ease;
-    }
-
-    .ios-row:active {
-      background-color: var(--bg-tertiary);
-    }
-
-    .ios-row + .ios-row::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 16px;
-      right: 0;
-      height: 0.5px;
-      background-color: var(--separator);
-    }
-
-    /* Nested page slide navigation */
-    .page-view {
-      position: fixed;
-      inset: 0;
-      background-color: var(--bg-primary);
-      overflow-y: auto;
-      padding-bottom: 92px;
-      transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.25s ease;
-      z-index: 30;
-    }
-
-    .page-view.hidden-right {
-      transform: translateX(100%);
-      pointer-events: none;
-    }
-
-    .page-view.active {
-      transform: translateX(0);
-      pointer-events: auto;
-    }
-
-    /* iOS Toggle Switch */
-    .ios-switch {
-      position: relative;
-      width: 51px;
-      height: 31px;
-      border-radius: 9999px;
-      background-color: var(--bg-tertiary);
-      transition: background-color 0.25s ease;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .ios-switch.on {
-      background-color: var(--success);
-    }
-
-    .ios-switch::after {
-      content: '';
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 27px;
-      height: 27px;
-      border-radius: 50%;
-      background-color: #FFFFFF;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-      transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
-    }
-
-    .ios-switch.on::after {
-      transform: translateX(20px);
-    }
-
-    /* 3-way iOS Segmented Control */
-    .ios-segmented {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      background-color: var(--seg-bg);
-      border-radius: 10px;
-      padding: 2px;
-      gap: 2px;
-    }
-
-    .ios-seg-btn {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 7px 6px;
-      border-radius: 8px;
-      color: var(--text-primary);
-      text-align: center;
-      transition: background-color 0.2s ease, box-shadow 0.2s ease;
-      cursor: pointer;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .ios-seg-btn.active {
-      background-color: var(--seg-active);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
-    }
-
+<!-- ... existing code ... -->
     /* Hold-to-edit visual feedback */
     .edit-mode-active [data-editable] {
       outline: 1.5px dashed rgba(0, 122, 255, 0.6);
       outline-offset: 2px;
-      border-radius: 8px;
+      border-radius: 6px;
       cursor: pointer;
     }
 
+    /* Playing status pills */
+    .status-pill-playing {
+      color: #16A34A;
+      background-color: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    html.dark .status-pill-playing {
+      color: #4ADE80;
+      background-color: rgba(34, 197, 94, 0.22);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+
+    .status-pill-not-playing {
+      color: #DC2626;
+      background-color: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(220, 38, 38, 0.35);
+    }
+
+    html.dark .status-pill-not-playing {
+      color: #F87171;
+      background-color: rgba(34, 197, 94, 0.18);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
     #holdProgressWrap {
-      position: fixed;
-      top: 14px;
-      right: 14px;
-      width: 36px;
-      height: 36px;
-      z-index: 9999;
-      pointer-events: none;
-      opacity: 0;
-      transform: scale(0.8);
-      transition: opacity 0.15s ease, transform 0.15s ease;
-    }
-
-    #holdProgressWrap.visible {
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    /* Modal Backdrop */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.48);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      z-index: 9000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease;
-    }
-
-    .modal-backdrop.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .modal-card {
-      transform: scale(0.94) translateY(10px);
-      transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
-    }
-
-    .modal-backdrop.open .modal-card {
-      transform: scale(1) translateY(0);
-    }
-
-    /* Toast */
-    #toast {
-      position: fixed;
-      bottom: 84px;
-      left: 50%;
-      transform: translateX(-50%) translateY(20px);
-      background: rgba(28, 28, 30, 0.92);
-      color: #FFFFFF;
-      padding: 10px 18px;
-      border-radius: 9999px;
-      font-size: 13px;
-      font-weight: 500;
-      z-index: 9998;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      max-width: 90vw;
-      text-align: center;
-    }
-
-    #toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Hold-to-Edit Circular Progress Indicator (Top Right) -->
-  <div id="holdProgressWrap" aria-hidden="true">
-    <svg viewBox="0 0 36 36" class="w-full h-full -rotate-90">
-      <circle cx="18" cy="18" r="15" fill="rgba(0,0,0,0.45)" stroke="rgba(255,255,255,0.25)" stroke-width="3"></circle>
-      <circle id="holdProgressCircle" cx="18" cy="18" r="15" fill="none" stroke="#0A84FF" stroke-width="3"
-        stroke-dasharray="94.25" stroke-dashoffset="94.25" stroke-linecap="round"></circle>
-    </svg>
-  </div>
-
-  <!-- Toast Message Box -->
-  <div id="toast"></div>
-
-  <!-- App Root -->
-  <div id="app" class="min-h-screen flex flex-col">
-
-    <!-- Main Tab Header -->
-    <header class="ios-header sticky top-0 z-10 px-4 py-3 flex items-center justify-between">
-      <h1 id="headerTitle" class="text-[22px] font-bold tracking-tight truncate">Главная</h1>
-      <span id="headerBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
-        Участник
-      </span>
-    </header>
-
-    <!-- Main Scrollable Content -->
-    <main class="flex-1 px-4 pt-4 pb-24 max-w-xl w-full mx-auto">
-
-      <!-- TAB: MAIN -->
-      <section id="tab-main" class="tab-section space-y-5">
-        <div class="ios-card p-5 bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-md">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <span class="inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 mb-2">
-                RP Сообщество
-              </span>
-              <h2 data-editable="heroTitle" class="text-xl font-bold leading-snug">Добро пожаловать в мир</h2>
-              <p data-editable="heroSubtitle" class="text-sm text-white/85 mt-1.5 leading-relaxed">
-                Изучайте карту, следите за правилами и управляйте своим персонажем.
-              </p>
-            </div>
-            <div class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
-              </svg>
-            </div>
-          </div>
+<!-- ... existing code ... -->
           <div class="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-xs text-white/90">
             <span id="statusSummaryPlayers">Участников: 0</span>
-            <span id="statusSummaryPending">Заявок: 0</span>
+            <span id="statusSummaryPlaying">Играют: 0</span>
           </div>
         </div>
 
         <div id="editModeBanner" class="hidden ios-card p-3.5 border border-blue-500/40 bg-blue-500/10 text-xs flex items-center gap-2.5">
           <span class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse shrink-0"></span>
-          <span>Режим редактирования включён: зажмите выделенный текст на <b>2.5 сек</b>.</span>
+          <span data-editable="editModeHint">Режим редактирования включён: зажмите любой текст на 2.5 сек.</span>
         </div>
 
         <div>
-          <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Разделы</p>
+          <p data-editable="sectionDirsTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Разделы</p>
           <div class="ios-card">
+            <div class="ios-row cursor-pointer" onclick="openPage('page-members')">
+              <div class="flex items-center gap-3">
+                <div class="w-7 h-7 rounded-lg bg-indigo-500 text-white flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+                </div>
+                <span data-editable="linkMembersTitle" class="text-[15px] font-medium">Список участников</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="homeMembersBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">0</span>
+                <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+              </div>
+            </div>
             <div class="ios-row cursor-pointer" onclick="openPage('page-rules')">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-red-500 text-white flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
-                </div>
-                <span data-editable="linkRulesTitle" class="text-[15px] font-medium">Правила</span>
-              </div>
-              <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-            </div>
-            <div class="ios-row cursor-pointer" onclick="openPage('page-info')">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-blue-500 text-white flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
-                </div>
-                <span data-editable="linkInfoTitle" class="text-[15px] font-medium">Информация</span>
-              </div>
-              <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-            </div>
-            <div class="ios-row cursor-pointer" onclick="openPage('page-about')">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
-                </div>
-                <span data-editable="linkAboutTitle" class="text-[15px] font-medium">О проекте</span>
-              </div>
-              <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-            </div>
-          </div>
-        </div>
-      </section>
-
+<!-- ... existing code ... -->
       <!-- TAB: MAP -->
       <section id="tab-map" class="tab-section hidden space-y-5">
-        <div class="ios-card p-4">
-          <div class="w-full h-44 rounded-xl bg-gradient-to-br from-sky-500/20 via-emerald-500/15 to-indigo-500/20 border border-[var(--separator)] flex flex-col items-center justify-center text-center p-4">
-            <svg class="w-10 h-10 text-[var(--accent)] mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
-            </svg>
-            <p data-editable="mapTitle" class="font-semibold text-sm">Интерактивная карта регионов</p>
-            <p data-editable="mapSubtitle" class="text-xs text-[var(--text-secondary)] mt-1">Выберите регион ниже, чтобы посмотреть сводку</p>
+        <div class="ios-card overflow-hidden">
+          <div id="mapPreviewWrap" class="w-full min-h-[220px] bg-gradient-to-br from-sky-500/20 via-emerald-500/15 to-indigo-500/20 flex flex-col items-center justify-center text-center p-4">
+            <img id="mapImageDisplay" src="" alt="Карта" class="hidden w-full h-auto max-h-[62vh] object-contain rounded-xl bg-black/5" />
+            <div id="mapEmptyState" class="flex flex-col items-center justify-center py-6">
+              <svg class="w-10 h-10 text-[var(--accent)] mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
+              </svg>
+              <p data-editable="mapTitle" class="font-semibold text-sm">Интерактивная карта регионов</p>
+              <p data-editable="mapSubtitle" class="text-xs text-[var(--text-secondary)] mt-1">Карта пока не загружена</p>
+            </div>
           </div>
         </div>
         <div>
-          <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Регионы</p>
+          <p data-editable="sectionRegionsTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Регионы</p>
           <div class="ios-card" id="regionsList"></div>
         </div>
       </section>
-
-      <!-- TAB: PROFILE -->
-      <section id="tab-profile" class="tab-section hidden space-y-5">
-        <!-- User Header -->
-        <div class="ios-card p-4 flex items-center gap-3.5">
-          <div id="profileAvatar" class="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold text-xl flex items-center justify-center shrink-0">
-            U
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <p id="profileName" class="font-semibold text-[16px] truncate">Пользователь</p>
-              <span id="profileRoleBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] uppercase">Участник</span>
-            </div>
-            <p id="profileMeta" class="text-xs text-[var(--text-secondary)] truncate mt-0.5">ID: —</p>
-          </div>
-        </div>
-
-        <!-- Character Fields (12-grapheme limit) -->
+<!-- ... existing code ... -->
+        <!-- Character Fields (12-grapheme limit for nick + 2-option status selector) -->
         <div>
-          <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Персонаж (до 12 символов)</p>
-          <div class="ios-card p-4 space-y-3">
+          <p data-editable="sectionCharTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Персонаж</p>
+          <div class="ios-card p-4 space-y-3.5">
             <div>
               <div class="flex justify-between text-xs mb-1">
-                <span class="text-[var(--text-secondary)]">Короткий ник</span>
+                <span data-editable="nickLabel" class="text-[var(--text-secondary)]">Короткий ник (до 12 символов)</span>
                 <span id="nickCounter" class="text-[var(--text-secondary)]">0 / 12</span>
               </div>
               <input id="inputNick" type="text" placeholder="Например: Князь"
                 class="w-full px-3 py-2 rounded-xl bg-[var(--bg-primary)] text-sm outline-none border border-[var(--separator)] focus:border-[var(--accent)]" />
             </div>
             <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="text-[var(--text-secondary)]">Статус</span>
-                <span id="statusCounter" class="text-[var(--text-secondary)]">0 / 12</span>
+              <span data-editable="statusLabel" class="text-xs text-[var(--text-secondary)] block mb-1.5">Статус в игре</span>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="statusBtnPlaying" onclick="selectPlayingStatus('playing')"
+                  class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all border">
+                  Играет
+                </button>
+                <button type="button" id="statusBtnNotPlaying" onclick="selectPlayingStatus('not_playing')"
+                  class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all border">
+                  Не играет
+                </button>
               </div>
-              <input id="inputStatus" type="text" placeholder="В игре / Занят"
-                class="w-full px-3 py-2 rounded-xl bg-[var(--bg-primary)] text-sm outline-none border border-[var(--separator)] focus:border-[var(--accent)]" />
             </div>
             <button onclick="saveProfileFields()" class="w-full py-2.5 rounded-xl bg-[var(--accent)] text-white text-sm font-semibold active:opacity-80">
-              Сохранить
+              <span data-editable="saveProfileBtn">Сохранить</span>
             </button>
+          </div>
+        </div>
+
+        <!-- Members quick link for regular players -->
+        <div>
+          <div class="ios-card">
+            <div class="ios-row cursor-pointer" onclick="openPage('page-members')">
+              <div class="flex items-center gap-3">
+                <div class="w-7 h-7 rounded-lg bg-indigo-500 text-white flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+                </div>
+                <span data-editable="profileMembersLink" class="text-[15px] font-medium">Список участников</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="profileMembersBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">0</span>
+                <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- Appearance / Theme & Animations -->
         <div>
-          <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Оформление</p>
+          <p data-editable="sectionAppearanceTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Оформление</p>
           <div class="ios-card">
             <div class="p-4 space-y-2.5">
-              <span class="text-[15px] font-medium block">Тема</span>
+              <span data-editable="themeLabel" class="text-[15px] font-medium block">Тема</span>
               <div class="ios-segmented" id="themeSegmented">
-                <button type="button" class="ios-seg-btn" data-theme="system" onclick="setThemeMode('system')">Как в TG</button>
-                <button type="button" class="ios-seg-btn" data-theme="light" onclick="setThemeMode('light')">Светлая</button>
-                <button type="button" class="ios-seg-btn" data-theme="dark" onclick="setThemeMode('dark')">Тёмная</button>
+                <button type="button" class="ios-seg-btn" data-theme="system" onclick="setThemeMode('system')"><span data-editable="themeOptSystem">Как в TG</span></button>
+                <button type="button" class="ios-seg-btn" data-theme="light" onclick="setThemeMode('light')"><span data-editable="themeOptLight">Светлая</span></button>
+                <button type="button" class="ios-seg-btn" data-theme="dark" onclick="setThemeMode('dark')"><span data-editable="themeOptDark">Тёмная</span></button>
               </div>
             </div>
             <div class="ios-row">
               <div>
-                <span class="text-[15px] font-medium block">Анимации</span>
-                <span class="text-[11px] text-[var(--text-secondary)]">Плавные переходы окон и вкладок</span>
+                <span data-editable="animLabel" class="text-[15px] font-medium block">Анимации</span>
+                <span data-editable="animHint" class="text-[11px] text-[var(--text-secondary)]">Плавные переходы окон и вкладок</span>
               </div>
               <div id="animationsToggle" class="ios-switch" onclick="toggleAnimations()"></div>
             </div>
@@ -467,12 +155,12 @@
 
         <!-- Owner-only controls -->
         <div id="ownerControlsSection" class="hidden">
-          <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Администрирование</p>
+          <p data-editable="sectionAdminTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Администрирование</p>
           <div class="ios-card">
             <div class="ios-row">
               <div>
-                <span class="text-[15px] font-medium block">Режим просмотра: Участник</span>
-                <span class="text-[11px] text-[var(--text-secondary)]">Предпросмотр от лица игрока</span>
+                <span data-editable="viewModeLabel" class="text-[15px] font-medium block">Режим просмотра: Участник</span>
+                <span data-editable="viewModeHint" class="text-[11px] text-[var(--text-secondary)]">Предпросмотр от лица игрока</span>
               </div>
               <div id="viewModeSwitch" class="ios-switch" onclick="toggleViewAsMember()"></div>
             </div>
@@ -481,117 +169,47 @@
                 <div class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
                 </div>
-                <span class="text-[15px] font-semibold">Спецменю</span>
+                <span data-editable="specialMenuLabel" class="text-[15px] font-semibold">Спецменю</span>
               </div>
-              <div class="flex items-center gap-2">
-                <span id="adminPendingPill" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--danger)] text-white">0</span>
-                <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-              </div>
+              <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
             </div>
           </div>
         </div>
       </section>
-
-    </main>
-
-    <!-- Bottom Tab Bar -->
-    <nav class="ios-tabbar fixed bottom-0 left-0 right-0 z-10 flex items-center justify-around pt-2 pb-2">
-      <button class="tab-btn flex flex-col items-center gap-1 px-6 py-1" data-tab="main" onclick="switchTab('main')">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg>
-        <span class="text-[10px] font-medium">Главная</span>
-      </button>
-      <button class="tab-btn flex flex-col items-center gap-1 px-6 py-1" data-tab="map" onclick="switchTab('map')">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z"/></svg>
-        <span class="text-[10px] font-medium">Карта</span>
-      </button>
-      <button class="tab-btn flex flex-col items-center gap-1 px-6 py-1" data-tab="profile" onclick="switchTab('profile')">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
-        <span class="text-[10px] font-medium">Профиль</span>
-      </button>
-    </nav>
-  </div>
-
-  <!-- NESTED PAGE: RULES -->
-  <div id="page-rules" class="page-view hidden-right">
-    <header class="ios-header sticky top-0 z-10 px-4 py-3 flex items-center gap-2">
-      <button onclick="closePage()" class="flex items-center gap-1 text-[var(--accent)] font-medium text-[15px] py-1 pr-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
-        <span>Назад</span>
-      </button>
-      <h2 class="text-[17px] font-semibold">Правила</h2>
-    </header>
-    <div class="px-4 pt-4 max-w-xl mx-auto">
-      <div class="ios-card p-4 space-y-3 text-sm leading-relaxed">
-        <h3 data-editable="rulesHeading" class="font-semibold text-[16px]">Основные положения</h3>
-        <p data-editable="rulesBody" class="text-[var(--text-secondary)] whitespace-pre-line">1. Уважайте участников сообщества и администрацию.
-2. Не нарушайте логику игрового мира.
-3. Все спорные ситуации решаются через владельца проекта.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- NESTED PAGE: INFO -->
-  <div id="page-info" class="page-view hidden-right">
-    <header class="ios-header sticky top-0 z-10 px-4 py-3 flex items-center gap-2">
-      <button onclick="closePage()" class="flex items-center gap-1 text-[var(--accent)] font-medium text-[15px] py-1 pr-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
-        <span>Назад</span>
-      </button>
-      <h2 class="text-[17px] font-semibold">Информация</h2>
-    </header>
-    <div class="px-4 pt-4 max-w-xl mx-auto">
-      <div class="ios-card p-4 space-y-3 text-sm leading-relaxed">
-        <h3 data-editable="infoHeading" class="font-semibold text-[16px]">Как начать игру</h3>
-        <p data-editable="infoBody" class="text-[var(--text-secondary)] whitespace-pre-line">При первом входе подтвердите согласие с правилами. Ваша заявка попадёт в раздел «Подтвердившие вход» у владельца.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- NESTED PAGE: ABOUT -->
-  <div id="page-about" class="page-view hidden-right">
-    <header class="ios-header sticky top-0 z-10 px-4 py-3 flex items-center gap-2">
-      <button onclick="closePage()" class="flex items-center gap-1 text-[var(--accent)] font-medium text-[15px] py-1 pr-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
-        <span>Назад</span>
-      </button>
-      <h2 class="text-[17px] font-semibold">О проекте</h2>
-    </header>
-    <div class="px-4 pt-4 max-w-xl mx-auto">
-      <div class="ios-card p-4 space-y-3 text-sm leading-relaxed">
-        <h3 data-editable="aboutHeading" class="font-semibold text-[16px]">О приложении</h3>
-        <p data-editable="aboutBody" class="text-[var(--text-secondary)] whitespace-pre-line">Лёгкое Telegram Mini App в стиле iOS для RP-игры. Настройки и списки сохраняются локально до подключения общей базы.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- NESTED PAGE: SPECIAL MENU (ADMIN) -->
-  <div id="page-admin" class="page-view hidden-right">
-    <header class="ios-header sticky top-0 z-10 px-4 py-3 flex items-center gap-2">
-      <button onclick="closePage()" class="flex items-center gap-1 text-[var(--accent)] font-medium text-[15px] py-1 pr-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
-        <span>Назад</span>
-      </button>
-      <h2 class="text-[17px] font-semibold">Спецменю</h2>
-    </header>
-
+<!-- ... existing code ... -->
     <div class="px-4 pt-4 max-w-xl mx-auto space-y-5">
+      <!-- Upload Map Section -->
       <div>
-        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Списки</p>
-        <div class="ios-card">
-          <div class="ios-row cursor-pointer" onclick="openPage('page-pending')">
-            <div>
-              <span class="text-[15px] font-medium block">Подтвердившие вход / Заявки</span>
-              <span class="text-[11px] text-[var(--text-secondary)]">Нажавшие «Подтвердить вход»</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="menuPendingBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">0</span>
-              <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-            </div>
+        <p data-editable="adminMapSectionTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Загрузить карту</p>
+        <div class="ios-card p-4 space-y-3">
+          <div class="space-y-2">
+            <label class="w-full py-2.5 px-3 rounded-xl bg-[var(--accent)] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:opacity-85">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+              <span data-editable="uploadMapFileBtn">Выбрать файл с устройства</span>
+              <input id="mapFileInput" type="file" accept="image/*" class="hidden" onchange="handleMapFileUpload(event)" />
+            </label>
           </div>
+          <div class="flex gap-2">
+            <input id="mapUrlInput" type="url" placeholder="Или вставьте URL изображения..."
+              class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--bg-primary)] text-xs border border-[var(--separator)] outline-none focus:border-[var(--accent)]" />
+            <button type="button" onclick="saveMapUrl()" class="px-3.5 py-2 rounded-xl bg-[var(--bg-tertiary)] text-xs font-semibold shrink-0 active:opacity-80">
+              <span data-editable="saveMapUrlBtn">OK</span>
+            </button>
+          </div>
+          <button type="button" onclick="clearMapImage()" class="w-full py-2 rounded-xl bg-red-500/10 text-[var(--danger)] text-xs font-semibold active:opacity-80">
+            <span data-editable="clearMapBtn">Очистить / сбросить карту</span>
+          </button>
+          <p data-editable="mapUploadHint" class="text-[11px] text-[var(--text-secondary)]">Карта сохраняется локально и сразу отображается во вкладке «Карта».</p>
+        </div>
+      </div>
+
+      <div>
+        <p data-editable="adminListsSectionTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Участники</p>
+        <div class="ios-card">
           <div class="ios-row cursor-pointer" onclick="openPage('page-members')">
             <div>
-              <span class="text-[15px] font-medium block">Список участников</span>
-              <span class="text-[11px] text-[var(--text-secondary)]">Одобренные игроки, роли и баны</span>
+              <span data-editable="adminMembersRowTitle" class="text-[15px] font-medium block">Список участников</span>
+              <span data-editable="adminMembersRowHint" class="text-[11px] text-[var(--text-secondary)]">Игроки, статусы, роли и баны</span>
             </div>
             <div class="flex items-center gap-2">
               <span id="menuMembersBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">0</span>
@@ -602,25 +220,25 @@
       </div>
 
       <div>
-        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Инструменты</p>
+        <p data-editable="adminToolsSectionTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Инструменты</p>
         <div class="ios-card">
           <div class="ios-row">
             <div>
-              <span class="text-[15px] font-medium block">Режим редактирования</span>
-              <span class="text-[11px] text-[var(--text-secondary)]">Зажатие текста на 2.5 сек</span>
+              <span data-editable="editModeToggleTitle" class="text-[15px] font-medium block">Режим редактирования</span>
+              <span data-editable="editModeToggleHint" class="text-[11px] text-[var(--text-secondary)]">Зажатие любого текста на 2.5 сек</span>
             </div>
             <div id="editModeSwitch" class="ios-switch" onclick="toggleEditMode()"></div>
           </div>
           <div class="ios-row cursor-pointer" onclick="resetMyConsent()">
             <div>
-              <span class="text-[15px] font-medium text-[var(--accent)] block">Сбросить своё подтверждение входа</span>
-              <span class="text-[11px] text-[var(--text-secondary)]">Покажет приветственное окно снова</span>
+              <span data-editable="resetConsentTitle" class="text-[15px] font-medium text-[var(--accent)] block">Сбросить своё подтверждение входа</span>
+              <span data-editable="resetConsentHint" class="text-[11px] text-[var(--text-secondary)]">Покажет приветственное окно снова</span>
             </div>
           </div>
           <div class="ios-row cursor-pointer" onclick="clearDemoData()">
             <div>
-              <span class="text-[15px] font-medium text-[var(--danger)] block">Удалить демо / ботов</span>
-              <span class="text-[11px] text-[var(--text-secondary)]">Очистит демо-записи навсегда</span>
+              <span data-editable="clearDemoTitle" class="text-[15px] font-medium text-[var(--danger)] block">Удалить демо / ботов</span>
+              <span data-editable="clearDemoHint" class="text-[11px] text-[var(--text-secondary)]">Очистит демо-записи навсегда</span>
             </div>
           </div>
         </div>
@@ -628,34 +246,8 @@
     </div>
   </div>
 
-  <!-- NESTED PAGE: PENDING APPROVALS -->
-  <div id="page-pending" class="page-view hidden-right">
-    <header class="ios-header sticky top-0 z-10 px-4 py-3 flex items-center gap-2">
-      <button onclick="closePage()" class="flex items-center gap-1 text-[var(--accent)] font-medium text-[15px] py-1 pr-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
-        <span>Назад</span>
-      </button>
-      <h2 class="text-[17px] font-semibold">Подтвердившие вход</h2>
-    </header>
-    <div class="px-4 pt-4 max-w-xl mx-auto">
-      <div class="ios-card" id="pendingListContainer"></div>
-    </div>
-  </div>
-
   <!-- NESTED PAGE: ACTIVE MEMBERS -->
-  <div id="page-members" class="page-view hidden-right">
-    <header class="ios-header sticky top-0 z-10 px-4 py-3 flex items-center gap-2">
-      <button onclick="closePage()" class="flex items-center gap-1 text-[var(--accent)] font-medium text-[15px] py-1 pr-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
-        <span>Назад</span>
-      </button>
-      <h2 class="text-[17px] font-semibold">Список участников</h2>
-    </header>
-    <div class="px-4 pt-4 max-w-xl mx-auto">
-      <div class="ios-card" id="membersListContainer"></div>
-    </div>
-  </div>
-
+<!-- ... existing code ... -->
   <!-- WELCOME / CONSENT POPUP MODAL -->
   <div id="welcomeModal" class="modal-backdrop">
     <div class="ios-card modal-card w-full max-w-sm p-6 text-center space-y-4">
@@ -665,75 +257,71 @@
         </svg>
       </div>
       <div class="space-y-1.5">
-        <h3 class="text-lg font-bold">Добро пожаловать в RP</h3>
-        <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-          Нажимая кнопку ниже, вы подтверждаете ознакомление с правилами сообщества. Ваша заявка появится у владельца в разделе «Подтвердившие вход».
+        <h3 data-editable="welcomeTitle" class="text-lg font-bold">Добро пожаловать в RP</h3>
+        <p data-editable="welcomeBody" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+          Нажимая кнопку ниже, вы подтверждаете ознакомление с правилами сообщества и автоматически попадаете в список участников.
         </p>
       </div>
       <button onclick="confirmEntryConsent()" class="w-full py-3 rounded-xl bg-[var(--accent)] text-white text-sm font-semibold active:opacity-85">
-        Подтвердить вход
+        <span data-editable="welcomeBtn">Подтвердить вход</span>
       </button>
     </div>
   </div>
-
-  <!-- MODAL: Hold-to-Edit Inline Text -->
-  <div id="editModal" class="modal-backdrop">
-    <div class="ios-card modal-card w-full max-w-sm p-5 space-y-4">
-      <h3 class="font-semibold text-[16px]">Редактировать текст</h3>
-      <textarea id="editModalTextarea" rows="4"
-        class="w-full p-3 rounded-xl bg-[var(--bg-primary)] text-sm border border-[var(--separator)] outline-none focus:border-[var(--accent)]"></textarea>
-      <div class="flex gap-2">
-        <button onclick="closeEditModal()" class="flex-1 py-2.5 rounded-xl bg-[var(--bg-tertiary)] text-sm font-semibold">Отмена</button>
-        <button onclick="saveEditModal()" class="flex-1 py-2.5 rounded-xl bg-[var(--accent)] text-white text-sm font-semibold">Сохранить</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    // =========================================================
-    // 1. STRICT OWNER & TELEGRAM CONTEXT
-    // =========================================================
-    const OWNER_ID = 7715562766;
-    const STORAGE_KEY = 'rp_miniapp_state_v3';
-    const tg = window.Telegram?.WebApp || null;
-
-    if (tg) {
-      try {
-        tg.ready();
-        tg.expand();
-      } catch (e) {}
-    }
-
-    const tgUser = tg?.initDataUnsafe?.user || null;
-    const currentUserId = tgUser?.id ? Number(tgUser.id) : null;
-    const currentUserKey = currentUserId ? String(currentUserId) : 'guest_local';
-    const isRealOwner = currentUserId === OWNER_ID;
-
-    // =========================================================
-    // 2. UNIFIED STATE MANAGEMENT
-    // =========================================================
+<!-- ... existing code ... -->
     const defaultTexts = {
       heroTitle: 'Добро пожаловать в мир',
       heroSubtitle: 'Изучайте карту, следите за правилами и управляйте своим персонажем.',
+      editModeHint: 'Режим редактирования включён: зажмите любой текст на 2.5 сек.',
+      sectionDirsTitle: 'Разделы',
+      linkMembersTitle: 'Список участников',
       linkRulesTitle: 'Правила',
       linkInfoTitle: 'Информация',
       linkAboutTitle: 'О проекте',
       mapTitle: 'Интерактивная карта регионов',
-      mapSubtitle: 'Выберите регион ниже, чтобы посмотреть сводку',
+      mapSubtitle: 'Карта пока не загружена',
+      sectionRegionsTitle: 'Регионы',
+      sectionCharTitle: 'Персонаж',
+      nickLabel: 'Короткий ник (до 12 символов)',
+      statusLabel: 'Статус в игре',
+      saveProfileBtn: 'Сохранить',
+      profileMembersLink: 'Список участников',
+      sectionAppearanceTitle: 'Оформление',
+      themeLabel: 'Тема',
+      themeOptSystem: 'Как в TG',
+      themeOptLight: 'Светлая',
+      themeOptDark: 'Тёмная',
+      animLabel: 'Анимации',
+      animHint: 'Плавные переходы окон и вкладок',
+      sectionAdminTitle: 'Администрирование',
+      viewModeLabel: 'Режим просмотра: Участник',
+      viewModeHint: 'Предпросмотр от лица игрока',
+      specialMenuLabel: 'Спецменю',
+      adminMapSectionTitle: 'Загрузить карту',
+      uploadMapFileBtn: 'Выбрать файл с устройства',
+      saveMapUrlBtn: 'OK',
+      clearMapBtn: 'Очистить / сбросить карту',
+      mapUploadHint: 'Карта сохраняется локально и сразу отображается во вкладке «Карта».',
+      adminListsSectionTitle: 'Участники',
+      adminMembersRowTitle: 'Список участников',
+      adminMembersRowHint: 'Игроки, статусы, роли и баны',
+      adminToolsSectionTitle: 'Инструменты',
+      editModeToggleTitle: 'Режим редактирования',
+      editModeToggleHint: 'Зажатие любого текста на 2.5 сек',
+      resetConsentTitle: 'Сбросить своё подтверждение входа',
+      resetConsentHint: 'Покажет приветственное окно снова',
+      clearDemoTitle: 'Удалить демо / ботов',
+      clearDemoHint: 'Очистит демо-записи навсегда',
+      welcomeTitle: 'Добро пожаловать в RP',
+      welcomeBody: 'Нажимая кнопку ниже, вы подтверждаете ознакомление с правилами сообщества и автоматически попадаете в список участников.',
+      welcomeBtn: 'Подтвердить вход',
       rulesHeading: 'Основные положения',
       rulesBody: '1. Уважайте участников сообщества и администрацию.\n2. Не нарушайте логику игрового мира.\n3. Все спорные ситуации решаются через владельца проекта.',
       infoHeading: 'Как начать игру',
-      infoBody: 'При первом входе подтвердите согласие с правилами. Ваша заявка попадёт в раздел «Подтвердившие вход» у владельца.',
+      infoBody: 'При первом входе подтвердите согласие с правилами, и вы сразу появитесь в списке участников.',
       aboutHeading: 'О проекте',
       aboutBody: 'Лёгкое Telegram Mini App в стиле iOS для RP-игры.'
     };
-
-    const defaultRegions = [
-      { id: 'north', name: 'Северный округ', note: 'Спокойная обстановка' },
-      { id: 'center', name: 'Центральный регион', note: 'Высокая активность' },
-      { id: 'south', name: 'Южные земли', note: 'Торговый узел' }
-    ];
-
+<!-- ... existing code ... -->
     function createDefaultState() {
       return {
         themeMode: 'system', // 'system' | 'light' | 'dark'
@@ -741,128 +329,29 @@
         viewAsMember: false,
         editMode: false,
         demoCleared: true,
+        mapImage: '',
         acceptedUsers: {},
         texts: { ...defaultTexts },
         regions: [...defaultRegions],
-        profile: { nick: '', status: '' },
-        pendingApprovals: [],
+        profile: { nick: '', playStatus: 'playing' },
         members: []
       };
     }
-
-    let state = loadState();
-    let pageStack = [];
-    let currentEditKey = null;
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return createDefaultState();
-        const parsed = JSON.parse(raw);
+<!-- ... existing code ... -->
         return {
           ...createDefaultState(),
           ...parsed,
           texts: { ...defaultTexts, ...(parsed.texts || {}) },
-          profile: { nick: '', status: '', ...(parsed.profile || {}) },
+          profile: {
+            nick: parsed.profile?.nick || '',
+            playStatus: parsed.profile?.playStatus === 'not_playing' ? 'not_playing' : 'playing'
+          },
+          mapImage: typeof parsed.mapImage === 'string' ? parsed.mapImage : '',
           acceptedUsers: parsed.acceptedUsers || {},
           regions: Array.isArray(parsed.regions) && parsed.regions.length ? parsed.regions : [...defaultRegions],
-          pendingApprovals: Array.isArray(parsed.pendingApprovals) ? parsed.pendingApprovals : [],
           members: Array.isArray(parsed.members) ? parsed.members : []
         };
-      } catch (e) {
-        return createDefaultState();
-      }
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
-    }
-
-    function isEffectiveAdmin() {
-      if (state.viewAsMember) return false;
-      if (isRealOwner) return true;
-      if (currentUserId) {
-        const m = state.members.find(x => Number(x.id) === currentUserId);
-        if (m && m.role === 'admin' && !m.banned) return true;
-      }
-      return false;
-    }
-
-    // Grapheme-safe limiter (12 graphemes)
-    function limitGraphemes(str, max = 12) {
-      if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-        const seg = new Intl.Segmenter('ru', { granularity: 'grapheme' });
-        return Array.from(seg.segment(str), s => s.segment).slice(0, max).join('');
-      }
-      return Array.from(str).slice(0, max).join('');
-    }
-
-    function countGraphemes(str) {
-      if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-        const seg = new Intl.Segmenter('ru', { granularity: 'grapheme' });
-        return Array.from(seg.segment(str)).length;
-      }
-      return Array.from(str).length;
-    }
-
-    // =========================================================
-    // 3. THEME & ANIMATIONS
-    // =========================================================
-    function applyThemeAndAnimations() {
-      let useDark = false;
-      if (state.themeMode === 'dark') {
-        useDark = true;
-      } else if (state.themeMode === 'light') {
-        useDark = false;
-      } else {
-        // 'system' -> Telegram colorScheme or prefers-color-scheme
-        if (tg?.colorScheme) {
-          useDark = tg.colorScheme === 'dark';
-        } else if (window.matchMedia) {
-          useDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        }
-      }
-      document.documentElement.classList.toggle('dark', useDark);
-
-      document.querySelectorAll('#themeSegmented .ios-seg-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.theme === state.themeMode);
-      });
-
-      document.body.classList.toggle('no-animations', !state.animationsEnabled);
-      document.getElementById('animationsToggle').classList.toggle('on', state.animationsEnabled);
-    }
-
-    function setThemeMode(mode) {
-      state.themeMode = mode;
-      saveState();
-      applyThemeAndAnimations();
-    }
-
-    function toggleAnimations() {
-      state.animationsEnabled = !state.animationsEnabled;
-      saveState();
-      applyThemeAndAnimations();
-      showToast(state.animationsEnabled ? 'Анимации включены' : 'Анимации выключены');
-    }
-
-    if (tg?.onEvent) {
-      try {
-        tg.onEvent('themeChanged', () => {
-          if (state.themeMode === 'system') applyThemeAndAnimations();
-        });
-      } catch (e) {}
-    }
-
-    // =========================================================
-    // 4. WELCOME / CONSENT POPUP MODAL
-    // =========================================================
-    function checkWelcomeModal() {
-      const hasAccepted = Boolean(state.acceptedUsers[currentUserKey]);
-      document.getElementById('welcomeModal').classList.toggle('open', !hasAccepted);
-    }
-
+<!-- ... existing code ... -->
     function confirmEntryConsent() {
       state.acceptedUsers[currentUserKey] = true;
       const nowStr = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -870,17 +359,15 @@
       const username = tgUser?.username ? `@${tgUser.username}` : 'без username';
       const entryId = currentUserId || Date.now();
 
-      const alreadyMember = state.members.some(m => String(m.id) === String(entryId));
-      const alreadyPending = state.pendingApprovals.some(p => String(p.id) === String(entryId));
-
-      if (!alreadyMember && !alreadyPending) {
-        state.pendingApprovals.unshift({
+      const existing = state.members.find(m => String(m.id) === String(entryId));
+      if (!existing) {
+        state.members.unshift({
           id: entryId,
           name: displayName,
           username,
           timestamp: nowStr,
-          status: 'Ожидает',
-          role: 'member',
+          playStatus: state.profile.playStatus || 'playing',
+          role: isRealOwner ? 'admin' : 'member',
           banned: false
         });
       }
@@ -888,53 +375,11 @@
       saveState();
       document.getElementById('welcomeModal').classList.remove('open');
       renderAll();
-      showToast('Вход подтверждён');
+      showToast('Вы добавлены в список участников');
     }
-
-    function resetMyConsent() {
-      if (!isRealOwner) return;
-      delete state.acceptedUsers[currentUserKey];
-      saveState();
-      renderAll();
-      showToast('Подтверждение сброшено');
-    }
-
-    // =========================================================
-    // 5. NAVIGATION, TABS & TOAST
-    // =========================================================
-    let toastTimer = null;
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
-    }
-
-    function switchTab(tab) {
-      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
-      document.getElementById(`tab-${tab}`).classList.remove('hidden');
-
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.style.color = btn.dataset.tab === tab ? 'var(--accent)' : 'var(--text-secondary)';
-      });
-
-      const titles = { main: 'Главная', map: 'Карта', profile: 'Профиль' };
-      document.getElementById('headerTitle').textContent = titles[tab] || 'Главная';
-    }
-
-    function syncBackButton() {
-      if (!tg?.BackButton) return;
-      if (pageStack.length > 0) tg.BackButton.show();
-      else tg.BackButton.hide();
-    }
-
-    if (tg?.BackButton) {
-      tg.BackButton.onClick(() => closePage());
-    }
-
+<!-- ... existing code ... -->
     function openPage(pageId) {
-      if ((pageId === 'page-admin' || pageId === 'page-pending' || pageId === 'page-members') && !isEffectiveAdmin()) {
+      if (pageId === 'page-admin' && !isEffectiveAdmin()) {
         showToast('Доступ только для владельца');
         return;
       }
@@ -944,251 +389,123 @@
       el.classList.add('active');
       pageStack.push(pageId);
       syncBackButton();
-      renderAdminLists();
+      renderMembersList();
     }
-
-    function closePage() {
-      const last = pageStack.pop();
-      if (!last) return;
-      const el = document.getElementById(last);
-      if (el) {
-        el.classList.remove('active');
-        el.classList.add('hidden-right');
-      }
-      syncBackButton();
-    }
-
-    // =========================================================
-    // 6. PROFILE & ADMIN ACTIONS
-    // =========================================================
-    function toggleViewAsMember() {
-      if (!isRealOwner) return;
-      state.viewAsMember = !state.viewAsMember;
-      if (state.viewAsMember) state.editMode = false;
+<!-- ... existing code ... -->
+    function selectPlayingStatus(status) {
+      state.profile.playStatus = status === 'not_playing' ? 'not_playing' : 'playing';
+      const entryId = currentUserId || 'guest_local';
+      const me = state.members.find(m => String(m.id) === String(entryId));
+      if (me) me.playStatus = state.profile.playStatus;
       saveState();
       renderAll();
-      showToast(state.viewAsMember ? 'Режим: Участник' : 'Режим: Владелец');
-    }
-
-    function toggleEditMode() {
-      if (!isEffectiveAdmin()) return;
-      state.editMode = !state.editMode;
-      saveState();
-      renderAll();
-      showToast(state.editMode ? 'Режим редактирования включён' : 'Режим редактирования выключен');
     }
 
     function saveProfileFields() {
       const nick = limitGraphemes(document.getElementById('inputNick').value.trim(), 12);
-      const status = limitGraphemes(document.getElementById('inputStatus').value.trim(), 12);
       state.profile.nick = nick;
-      state.profile.status = status;
+      if (currentUserId) {
+        const me = state.members.find(m => String(m.id) === String(currentUserId));
+        if (me) {
+          if (nick) me.name = nick;
+          me.playStatus = state.profile.playStatus;
+        }
+      }
       saveState();
       renderAll();
       showToast('Профиль сохранён');
+    }
+
+    function handleMapFileUpload(event) {
+      if (!isEffectiveAdmin()) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        state.mapImage = String(e.target.result || '');
+        saveState();
+        renderAll();
+        showToast('Карта загружена');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveMapUrl() {
+      if (!isEffectiveAdmin()) return;
+      const url = document.getElementById('mapUrlInput').value.trim();
+      if (!url) {
+        showToast('Введите ссылку на изображение');
+        return;
+      }
+      state.mapImage = url;
+      saveState();
+      renderAll();
+      showToast('Карта сохранена');
+    }
+
+    function clearMapImage() {
+      if (!isEffectiveAdmin()) return;
+      state.mapImage = '';
+      document.getElementById('mapUrlInput').value = '';
+      document.getElementById('mapFileInput').value = '';
+      saveState();
+      renderAll();
+      showToast('Карта сброшена');
     }
 
     function clearDemoData() {
       if (!isEffectiveAdmin()) return;
       state.demoCleared = true;
       state.members = state.members.filter(m => !m.isDemo);
-      state.pendingApprovals = state.pendingApprovals.filter(p => !p.isDemo);
       saveState();
       renderAll();
       showToast('Демо-данные и боты удалены');
     }
-
-    function approvePending(id) {
-      if (!isEffectiveAdmin()) return;
-      const idx = state.pendingApprovals.findIndex(p => String(p.id) === String(id));
-      if (idx === -1) return;
-      const item = state.pendingApprovals.splice(idx, 1)[0];
-      if (!state.members.some(m => String(m.id) === String(item.id))) {
-        state.members.unshift({ ...item, status: 'Активен', role: 'member', banned: false });
-      }
-      saveState();
-      renderAll();
-      showToast(`${item.name} одобрен`);
-    }
-
-    function rejectPending(id) {
-      if (!isEffectiveAdmin()) return;
-      state.pendingApprovals = state.pendingApprovals.filter(p => String(p.id) !== String(id));
-      saveState();
-      renderAll();
-      showToast('Заявка отклонена');
-    }
-
-    function banPending(id) {
-      if (!isEffectiveAdmin()) return;
-      const item = state.pendingApprovals.find(p => String(p.id) === String(id));
-      if (!item) return;
-      item.banned = !item.banned;
-      item.status = item.banned ? 'Забанен' : 'Ожидает';
-      saveState();
-      renderAll();
-      showToast(item.banned ? 'Заблокирован' : 'Разблокирован');
-    }
-
-    function toggleBanMember(id) {
-      if (!isEffectiveAdmin()) return;
-      const m = state.members.find(x => String(x.id) === String(id));
-      if (!m) return;
-      m.banned = !m.banned;
-      m.status = m.banned ? 'Забанен' : 'Активен';
-      saveState();
-      renderAll();
-      showToast(m.banned ? 'Участник забанен' : 'Участник разбанен');
-    }
-
-    function toggleAdminRole(id) {
-      if (!isRealOwner) return;
-      const m = state.members.find(x => String(x.id) === String(id));
-      if (!m) return;
-      m.role = m.role === 'admin' ? 'member' : 'admin';
-      saveState();
-      renderAll();
-      showToast(m.role === 'admin' ? 'Назначен админом' : 'Права сняты');
-    }
-
-    // =========================================================
-    // 7. HOLD-TO-EDIT (2.5s circular progress)
-    // =========================================================
-    const HOLD_DURATION = 2500;
-    const CIRCLE_CIRCUMFERENCE = 94.25;
-    let holdRaf = null;
-    let holdStart = 0;
-
-    function attachHoldToEdit() {
-      document.querySelectorAll('[data-editable]').forEach(el => {
-        if (el.dataset.holdBound) return;
-        el.dataset.holdBound = '1';
-
-        const startHold = () => {
-          if (!isEffectiveAdmin() || !state.editMode) return;
-          holdStart = performance.now();
-          const wrap = document.getElementById('holdProgressWrap');
-          const circle = document.getElementById('holdProgressCircle');
-          wrap.classList.add('visible');
-
-          const step = (now) => {
-            const elapsed = now - holdStart;
-            const progress = Math.min(elapsed / HOLD_DURATION, 1);
-            circle.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE * (1 - progress));
-            if (progress >= 1) {
-              cancelHold();
-              openEditModal(el.dataset.editable);
-              return;
-            }
-            holdRaf = requestAnimationFrame(step);
-          };
-          holdRaf = requestAnimationFrame(step);
-        };
-
-        const cancelHold = () => {
-          if (holdRaf) cancelAnimationFrame(holdRaf);
-          holdRaf = null;
-          document.getElementById('holdProgressWrap').classList.remove('visible');
-          document.getElementById('holdProgressCircle').style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE);
-        };
-
-        el.addEventListener('touchstart', startHold, { passive: true });
-        el.addEventListener('touchend', cancelHold);
-        el.addEventListener('touchmove', cancelHold);
-        el.addEventListener('mousedown', startHold);
-        el.addEventListener('mouseup', cancelHold);
-        el.addEventListener('mouseleave', cancelHold);
-      });
-    }
-
-    function openEditModal(key) {
-      currentEditKey = key;
-      document.getElementById('editModalTextarea').value = state.texts[key] || '';
-      document.getElementById('editModal').classList.add('open');
-    }
-
-    function closeEditModal() {
-      currentEditKey = null;
-      document.getElementById('editModal').classList.remove('open');
-    }
-
-    function saveEditModal() {
-      if (!currentEditKey) return;
-      state.texts[currentEditKey] = document.getElementById('editModalTextarea').value.trim();
-      saveState();
-      closeEditModal();
-      renderAll();
-      showToast('Текст сохранён');
-    }
-
-    // =========================================================
-    // 8. RENDER
-    // =========================================================
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function renderAdminLists() {
-      const pendingEl = document.getElementById('pendingListContainer');
+<!-- ... existing code ... -->
+    function renderMembersList() {
       const membersEl = document.getElementById('membersListContainer');
+      const countStr = String(state.members.length);
+      document.getElementById('menuMembersBadge').textContent = countStr;
+      document.getElementById('homeMembersBadge').textContent = countStr;
+      document.getElementById('profileMembersBadge').textContent = countStr;
 
-      document.getElementById('menuPendingBadge').textContent = String(state.pendingApprovals.length);
-      document.getElementById('menuMembersBadge').textContent = String(state.members.length);
-
-      if (!state.pendingApprovals.length) {
-        pendingEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--text-secondary)]">Пока никто не ожидает одобрения</div>`;
-      } else {
-        pendingEl.innerHTML = state.pendingApprovals.map(p => `
-          <div class="ios-row flex-col items-start gap-2.5">
-            <div class="w-full flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <p class="text-[15px] font-semibold truncate ${p.banned ? 'line-through text-[var(--text-secondary)]' : ''}">${escapeHtml(p.name)}</p>
-                <p class="text-xs text-[var(--text-secondary)] truncate">${escapeHtml(p.username)} • ID: ${escapeHtml(p.id)}</p>
-                <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">${escapeHtml(p.timestamp || '')} • ${escapeHtml(p.status)}</p>
-              </div>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${p.banned ? 'bg-red-500/15 text-red-500' : 'bg-amber-500/15 text-amber-600'} uppercase shrink-0">
-                ${p.banned ? 'БАН' : 'ЗАЯВКА'}
-              </span>
-            </div>
-            <div class="w-full flex gap-1.5">
-              <button onclick="approvePending('${p.id}')" class="flex-1 py-1.5 rounded-lg bg-[var(--success)] text-white text-xs font-semibold">Одобрить</button>
-              <button onclick="rejectPending('${p.id}')" class="flex-1 py-1.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold">Отклонить</button>
-              <button onclick="banPending('${p.id}')" class="px-3 py-1.5 rounded-lg bg-[var(--bg-tertiary)] text-xs font-semibold">${p.banned ? 'Разбан' : 'Бан'}</button>
-            </div>
-          </div>
-        `).join('');
-      }
+      const effectiveAdmin = isEffectiveAdmin();
 
       if (!state.members.length) {
         membersEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--text-secondary)]">Список участников пуст</div>`;
       } else {
-        membersEl.innerHTML = state.members.map(m => `
+        membersEl.innerHTML = state.members.map(m => {
+          const isPlaying = m.playStatus !== 'not_playing';
+          const statusClass = isPlaying ? 'status-pill-playing' : 'status-pill-not-playing';
+          const statusText = isPlaying ? 'Играет' : 'Не играет';
+          return `
           <div class="ios-row flex-col items-start gap-2.5">
             <div class="w-full flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <p class="text-[15px] font-semibold truncate ${m.banned ? 'line-through text-[var(--text-secondary)]' : ''}">${escapeHtml(m.name)}</p>
-                <p class="text-xs text-[var(--text-secondary)] truncate">${escapeHtml(m.username || '')} • ID: ${escapeHtml(m.id)}</p>
+                <p class="text-xs text-[var(--text-secondary)] truncate">${escapeHtml(m.username || '')} ${effectiveAdmin ? '• ID: ' + escapeHtml(m.id) : ''}</p>
               </div>
-              <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${
-                m.banned ? 'bg-red-500/15 text-red-500' :
-                m.role === 'admin' ? 'bg-blue-500/15 text-blue-500' :
-                'bg-[var(--bg-tertiary)] text-[var(--text-secondary)]'
-              }">
-                ${m.banned ? 'БАН' : m.role === 'admin' ? 'АДМИН' : 'УЧАСТНИК'}
-              </span>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusClass}">${statusText}</span>
+                <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${
+                  m.banned ? 'bg-red-500/15 text-red-500' :
+                  m.role === 'admin' ? 'bg-blue-500/15 text-blue-500' :
+                  'bg-[var(--bg-tertiary)] text-[var(--text-secondary)]'
+                }">
+                  ${m.banned ? 'БАН' : m.role === 'admin' ? 'АДМИН' : 'УЧАСТНИК'}
+                </span>
+              </div>
             </div>
+            ${effectiveAdmin ? `
             <div class="w-full flex gap-1.5">
               ${isRealOwner ? `<button onclick="toggleAdminRole('${m.id}')" class="flex-1 py-1.5 rounded-lg bg-[var(--bg-tertiary)] text-xs font-semibold">${m.role === 'admin' ? 'Снять админ' : 'Дать админ'}</button>` : ''}
               <button onclick="toggleBanMember('${m.id}')" class="flex-1 py-1.5 rounded-lg ${m.banned ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)]/15 text-[var(--danger)]'} text-xs font-semibold">
                 ${m.banned ? 'Разбанить' : 'Бан'}
               </button>
-            </div>
+            </div>` : ''}
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
     }
 
@@ -1199,6 +516,19 @@
         const key = el.dataset.editable;
         if (state.texts[key] !== undefined) el.textContent = state.texts[key];
       });
+
+      // Map display
+      const mapImg = document.getElementById('mapImageDisplay');
+      const mapEmpty = document.getElementById('mapEmptyState');
+      if (state.mapImage) {
+        mapImg.src = state.mapImage;
+        mapImg.classList.remove('hidden');
+        mapEmpty.classList.add('hidden');
+      } else {
+        mapImg.src = '';
+        mapImg.classList.add('hidden');
+        mapEmpty.classList.remove('hidden');
+      }
 
       document.getElementById('regionsList').innerHTML = state.regions.map(r => `
         <div class="ios-row">
@@ -1227,37 +557,35 @@
       document.getElementById('profileAvatar').textContent = (displayName[0] || 'U').toUpperCase();
       document.getElementById('profileMeta').textContent = currentUserId ? `Telegram ID: ${currentUserId}` : 'Открыто вне Telegram (режим участника)';
 
+      const playingCount = state.members.filter(m => m.playStatus !== 'not_playing' && !m.banned).length;
       document.getElementById('statusSummaryPlayers').textContent = `Участников: ${state.members.length}`;
-      document.getElementById('statusSummaryPending').textContent = `Заявок: ${state.pendingApprovals.length}`;
+      document.getElementById('statusSummaryPlaying').textContent = `Играют: ${playingCount}`;
 
-      const pill = document.getElementById('adminPendingPill');
-      if (state.pendingApprovals.length > 0 && effectiveAdmin) {
-        pill.textContent = String(state.pendingApprovals.length);
-        pill.classList.remove('hidden');
-      } else {
-        pill.classList.add('hidden');
-      }
+      // 2-option status buttons
+      const isPlaying = state.profile.playStatus !== 'not_playing';
+      const btnPlay = document.getElementById('statusBtnPlaying');
+      const btnNot = document.getElementById('statusBtnNotPlaying');
+      btnPlay.className = `py-2.5 px-3 rounded-xl text-sm font-semibold transition-all ${
+        isPlaying ? 'status-pill-playing ring-2 ring-green-500/30' : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--separator)]'
+      }`;
+      btnNot.className = `py-2.5 px-3 rounded-xl text-sm font-semibold transition-all ${
+        !isPlaying ? 'status-pill-not-playing ring-2 ring-red-500/25' : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--separator)]'
+      }`;
 
       const nickInput = document.getElementById('inputNick');
-      const statusInput = document.getElementById('inputStatus');
       if (document.activeElement !== nickInput) nickInput.value = state.profile.nick;
-      if (document.activeElement !== statusInput) statusInput.value = state.profile.status;
       document.getElementById('nickCounter').textContent = `${countGraphemes(nickInput.value)} / 12`;
-      document.getElementById('statusCounter').textContent = `${countGraphemes(statusInput.value)} / 12`;
 
-      renderAdminLists();
+      renderMembersList();
       attachHoldToEdit();
       checkWelcomeModal();
     }
 
-    ['inputNick', 'inputStatus'].forEach(id => {
-      const el = document.getElementById(id);
-      el.addEventListener('input', () => {
-        const limited = limitGraphemes(el.value, 12);
-        if (el.value !== limited) el.value = limited;
-        const counterId = id === 'inputNick' ? 'nickCounter' : 'statusCounter';
-        document.getElementById(counterId).textContent = `${countGraphemes(el.value)} / 12`;
-      });
+    document.getElementById('inputNick').addEventListener('input', (e) => {
+      const el = e.target;
+      const limited = limitGraphemes(el.value, 12);
+      if (el.value !== limited) el.value = limited;
+      document.getElementById('nickCounter').textContent = `${countGraphemes(el.value)} / 12`;
     });
 
     window.onload = function () {

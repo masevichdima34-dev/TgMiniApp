@@ -1635,10 +1635,40 @@ async function syncAll() {
 
 sb.channel('rp-sync')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, syncAll)
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, syncAll)
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, loadMembers)
   .subscribe();
+  async function loadMembers() {
+    const { data: members, error } = await sb.from('members').select('*').order('id', { ascending: true });
+    if (error) return console.error(error);
+    const html = (members || []).map(m => `<div class="ios-row"><span>${m.name || m.username || 'Игрок'} — ${m.country || 'Без страны'}</span><span>${m.status || 'playing'}</span></div>`).join('');
+    ['shared-members-list', 'public-members-list'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    });
+  }
 
+  async function saveCurrentMember() {
+    const u = window.Telegram?.WebApp?.initDataUnsafe?.user;
+    const tgId = u?.id ?? Number(localStorage.getItem('demo_tg_id') || (localStorage.setItem('demo_tg_id', String(Date.now() % 1e9)), localStorage.getItem('demo_tg_id')));
+    const country = document.getElementById('inputCountry')?.value?.trim() || '';
+    const { error } = await sb.from('members').upsert({
+      tg_id: tgId,
+      username: u?.username || null,
+      name: [u?.first_name, u?.last_name].filter(Boolean).join(' ') || `Игрок ${tgId}`,
+      country,
+      status: 'playing'
+    }, { onConflict: 'tg_id' });
+    if (error) return alert(error.message);
+    await loadMembers();
+  }
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('button, [role="button"]');
+    if (el && /подтверждаю вход/i.test(el.textContent || '')) saveCurrentMember();
+  });
+    
 syncAll();
+    loadMembers();
   </script>
 </body>
 </html>

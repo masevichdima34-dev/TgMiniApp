@@ -1,244 +1,825 @@
-<!-- ... existing code ... -->
-    /* Hold-to-edit visual feedback */
-    .edit-mode-active [data-editable] {
-      outline: 1.5px dashed rgba(0, 122, 255, 0.6);
-      outline-offset: 2px;
-      border-radius: 6px;
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>RP Mini App</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-primary: #f2f2f7;
+      --bg-secondary: #ffffff;
+      --bg-tertiary: #e5e5ea;
+      --bg-header: rgba(242, 242, 247, 0.82);
+      --text-primary: #000000;
+      --text-secondary: #8e8e93;
+      --separator: rgba(60, 60, 67, 0.14);
+      --accent: #007aff;
+      --danger: #ff3b30;
+      --success: #34c759;
+      --card-radius: 14px;
+      --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.04);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    html.dark {
+      --bg-primary: #000000;
+      --bg-secondary: #1c1c1e;
+      --bg-tertiary: #2c2c2e;
+      --bg-header: rgba(0, 0, 0, 0.78);
+      --text-primary: #ffffff;
+      --text-secondary: #8e8e93;
+      --separator: rgba(84, 84, 88, 0.42);
+      --accent: #0a84ff;
+      --danger: #ff453a;
+      --success: #30d158;
+      --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow-x: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Smooth transitions controlled by toggle */
+    body.animations-enabled .anim-transition,
+    body.animations-enabled .nested-page,
+    body.animations-enabled .ios-switch,
+    body.animations-enabled .ios-switch::after,
+    body.animations-enabled .modal-backdrop,
+    body.animations-enabled .modal-sheet,
+    body.animations-enabled .tab-btn,
+    body.animations-enabled .ios-row {
+      transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1),
+                  opacity 0.24s ease,
+                  background-color 0.22s ease,
+                  color 0.22s ease,
+                  border-color 0.22s ease;
+    }
+
+    body:not(.animations-enabled) * {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    /* iOS frosted glass header & tab bar */
+    .ios-blur {
+      background-color: var(--bg-header);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    /* Grouped card */
+    .ios-card {
+      background-color: var(--bg-secondary);
+      border-radius: var(--card-radius);
+      box-shadow: var(--shadow-soft);
+      overflow: hidden;
+    }
+
+    /* List row */
+    .ios-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      min-height: 48px;
+      background-color: var(--bg-secondary);
+    }
+
+    .ios-row:active.tappable {
+      background-color: var(--bg-tertiary);
+    }
+
+    .ios-row + .ios-row::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 16px;
+      right: 0;
+      height: 0.5px;
+      background-color: var(--separator);
+    }
+
+    /* Nested page slide */
+    .nested-page {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background-color: var(--bg-primary);
+      overflow-y: auto;
+      padding-bottom: calc(96px + var(--safe-bottom));
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .nested-page.hidden-right {
+      transform: translateX(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* iOS Switch */
+    .ios-switch {
+      position: relative;
+      width: 51px;
+      height: 31px;
+      border-radius: 9999px;
+      background-color: var(--bg-tertiary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .ios-switch.on {
+      background-color: var(--success);
+    }
+
+    .ios-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 27px;
+      height: 27px;
+      border-radius: 9999px;
+      background-color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+      transform: translateX(0);
+    }
+
+    .ios-switch.on::after {
+      transform: translateX(20px);
+    }
+
+    /* Segmented control */
+    .ios-segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background-color: var(--bg-tertiary);
+    }
+
+    .ios-seg-btn {
+      padding: 7px 6px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: center;
       cursor: pointer;
     }
 
-    /* Playing status pills */
-    .status-pill-playing {
-      color: #16A34A;
-      background-color: rgba(34, 197, 94, 0.16);
-      border: 1px solid rgba(34, 197, 94, 0.35);
+    .ios-seg-btn.active {
+      background-color: var(--bg-secondary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
     }
 
-    html.dark .status-pill-playing {
-      color: #4ADE80;
-      background-color: rgba(34, 197, 94, 0.22);
-      border: 1px solid rgba(74, 222, 128, 0.35);
+    /* 2-state status pills (EXACT requested styling) */
+    .status-pill-playing {
+      color: #34c759;
+      background: rgba(52, 199, 89, 0.18);
+      border: 1px solid rgba(52, 199, 89, 0.45);
     }
 
     .status-pill-not-playing {
-      color: #DC2626;
-      background-color: rgba(34, 197, 94, 0.14);
-      border: 1px solid rgba(220, 38, 38, 0.35);
+      color: #ff3b30;
+      background: rgba(52, 199, 89, 0.16);
+      border: 1px solid rgba(255, 59, 48, 0.35);
     }
 
-    html.dark .status-pill-not-playing {
-      color: #F87171;
-      background-color: rgba(34, 197, 94, 0.18);
-      border: 1px solid rgba(248, 113, 113, 0.35);
+    /* Modal sheets */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
     }
 
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      background-color: var(--bg-secondary);
+      border-radius: 22px 22px 0 0;
+      padding: 20px 20px calc(24px + var(--safe-bottom));
+      transform: translateY(100%);
+      box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-backdrop.open .modal-sheet {
+      transform: translateY(0);
+    }
+
+    /* Edit mode visual indicator */
+    body.edit-mode-active [data-edit-key] {
+      outline: 1.5px dashed rgba(0, 122, 255, 0.5);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    /* Hold-to-edit floating SVG progress ring (top-right) */
     #holdProgressWrap {
-<!-- ... existing code ... -->
-          <div class="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-xs text-white/90">
-            <span id="statusSummaryPlayers">Участников: 0</span>
-            <span id="statusSummaryPlaying">Играют: 0</span>
+      position: fixed;
+      top: calc(14px + var(--safe-top));
+      right: 14px;
+      z-index: 100;
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      background: var(--bg-secondary);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.8);
+      pointer-events: none;
+    }
+
+    #holdProgressWrap.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    #holdProgressCircle {
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* Toast notification */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(88px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      z-index: 90;
+      background: rgba(28, 28, 30, 0.92);
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Tab bar */
+    .tab-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      border-top: 0.5px solid var(--separator);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .tab-btn {
+      color: var(--text-secondary);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+    }
+
+    /* Main scroll container */
+    main {
+      padding-top: calc(12px + var(--safe-top));
+      padding-bottom: calc(96px + var(--safe-bottom));
+      min-height: 100vh;
+    }
+
+    /* Map zoom container */
+    .map-viewport {
+      position: relative;
+      width: 100%;
+      min-height: 320px;
+      max-height: 64vh;
+      overflow: auto;
+      border-radius: 14px;
+      background: var(--bg-secondary);
+      border: 0.5px solid var(--separator);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .map-img-inner {
+      transform-origin: top left;
+      display: inline-block;
+      min-width: 100%;
+    }
+  </style>
+</head>
+<body class="animations-enabled">
+
+  <!-- Hold-to-edit 2.5s circular progress ring -->
+  <div id="holdProgressWrap" aria-hidden="true">
+    <svg width="36" height="36" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(142,142,147,0.25)" stroke-width="3"></circle>
+      <circle id="holdProgressCircle" cx="18" cy="18" r="15" fill="none" stroke="var(--accent)" stroke-width="3"
+        stroke-linecap="round" stroke-dasharray="94.2478" stroke-dashoffset="94.2478"></circle>
+    </svg>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="anim-transition"></div>
+
+  <!-- Main Sticky Header -->
+  <header class="ios-blur sticky top-0 z-30 border-b border-[var(--separator)] px-4 pt-3 pb-2.5 flex items-center justify-between">
+    <h1 id="mainHeaderTitle" class="text-[20px] font-bold tracking-tight" data-edit-key="tabMainTitle">Основное</h1>
+    <div class="flex items-center gap-2">
+      <span id="editModeIndicator" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-500/15 text-[var(--accent)]" data-edit-key="editModeBadge">Ред.</span>
+      <span id="roleBadgeHeader" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">Участник</span>
+    </div>
+  </header>
+
+  <!-- Main Tabs Content -->
+  <main class="px-4 max-w-xl mx-auto">
+
+    <!-- ================= TAB 1: ОСНОВНОЕ ================= -->
+    <section id="tab-main" class="space-y-5">
+      <!-- Editable Welcome Hero Card -->
+      <div class="ios-card p-5 bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-white/80 mb-1" data-edit-key="heroEyebrow">RP Сообщество</p>
+        <h2 class="text-[22px] font-bold leading-tight" data-edit-key="heroTitle">Добро пожаловать</h2>
+        <p class="text-[13px] text-white/90 mt-1.5 leading-relaxed" data-edit-key="heroSubtitle">
+          Ознакомьтесь с правилами, примерами оформления и информацией о текущем сезоне.
+        </p>
+        <div class="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-[12px] text-white/90">
+          <span id="heroMembersCount">Участников: 0</span>
+          <span id="heroPlayingCount">Играют: 0</span>
+        </div>
+      </div>
+
+      <!-- Edit Mode Hint Banner -->
+      <div id="editHintBanner" class="hidden ios-card p-3.5 border border-blue-500/40 bg-blue-500/10 text-[12px] flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse shrink-0"></span>
+        <span data-edit-key="editHintText">Режим редактирования включён: зажмите любой текст на 2.5 сек, чтобы изменить его.</span>
+      </div>
+
+      <!-- 4 Required Sections -->
+      <div>
+        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5" data-edit-key="mainListHeader">Информация</p>
+        <div class="ios-card">
+          <!-- 1. Правила -->
+          <div class="ios-row tappable cursor-pointer" onclick="openPage('page-rules')">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-red-500 text-white flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[15px] font-medium truncate" data-edit-key="secRulesTitle">Правила</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="secRulesSub">Основные положения и запреты</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-secondary)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </div>
+
+          <!-- 2. Примеры оформления -->
+          <div class="ios-row tappable cursor-pointer" onclick="openPage('page-examples')">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-blue-500 text-white flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[15px] font-medium truncate" data-edit-key="secExamplesTitle">Примеры оформления</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="secExamplesSub">Как правильно писать посты</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-secondary)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </div>
+
+          <!-- 3. Пример регистрации -->
+          <div class="ios-row tappable cursor-pointer" onclick="openPage('page-registration')">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[15px] font-medium truncate" data-edit-key="secRegTitle">Пример регистрации</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="secRegSub">Шаблон анкеты участника</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-secondary)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </div>
+
+          <!-- 4. О сезоне -->
+          <div class="ios-row tappable cursor-pointer" onclick="openPage('page-season')">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[15px] font-medium truncate" data-edit-key="secSeasonTitle">О сезоне</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="secSeasonSub">Эпоха, сюжет и особенности</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-secondary)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </div>
+        </div>
+        <p class="text-[12px] text-[var(--text-secondary)] px-4 mt-2" data-edit-key="mainListFooter">
+          Нажмите на любой раздел, чтобы открыть подробное описание.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: КАРТА (NO REGIONS) ================= -->
+    <section id="tab-map" class="hidden space-y-4">
+      <div class="ios-card p-3 space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <p class="text-[15px] font-semibold" data-edit-key="mapCardTitle">Карта мира</p>
+            <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="mapCardSub">Актуальное изображение карты</p>
+          </div>
+          <!-- Zoom Controls -->
+          <div id="mapZoomControls" class="hidden flex items-center gap-1.5">
+            <button type="button" onclick="adjustMapZoom(-0.25)" class="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] text-[16px] font-bold flex items-center justify-center active:opacity-70">−</button>
+            <button type="button" onclick="resetMapZoom()" class="px-2.5 h-8 rounded-lg bg-[var(--bg-tertiary)] text-[12px] font-semibold flex items-center justify-center active:opacity-70" id="mapZoomLabel">100%</button>
+            <button type="button" onclick="adjustMapZoom(0.25)" class="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] text-[16px] font-bold flex items-center justify-center active:opacity-70">+</button>
           </div>
         </div>
 
-        <div id="editModeBanner" class="hidden ios-card p-3.5 border border-blue-500/40 bg-blue-500/10 text-xs flex items-center gap-2.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse shrink-0"></span>
-          <span data-editable="editModeHint">Режим редактирования включён: зажмите любой текст на 2.5 сек.</span>
-        </div>
-
-        <div>
-          <p data-editable="sectionDirsTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Разделы</p>
-          <div class="ios-card">
-            <div class="ios-row cursor-pointer" onclick="openPage('page-members')">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-indigo-500 text-white flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
-                </div>
-                <span data-editable="linkMembersTitle" class="text-[15px] font-medium">Список участников</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span id="homeMembersBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">0</span>
-                <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-              </div>
-            </div>
-            <div class="ios-row cursor-pointer" onclick="openPage('page-rules')">
-<!-- ... existing code ... -->
-      <!-- TAB: MAP -->
-      <section id="tab-map" class="tab-section hidden space-y-5">
-        <div class="ios-card overflow-hidden">
-          <div id="mapPreviewWrap" class="w-full min-h-[220px] bg-gradient-to-br from-sky-500/20 via-emerald-500/15 to-indigo-500/20 flex flex-col items-center justify-center text-center p-4">
-            <img id="mapImageDisplay" src="" alt="Карта" class="hidden w-full h-auto max-h-[62vh] object-contain rounded-xl bg-black/5" />
-            <div id="mapEmptyState" class="flex flex-col items-center justify-center py-6">
-              <svg class="w-10 h-10 text-[var(--accent)] mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <!-- Map Viewport -->
+        <div class="map-viewport flex items-center justify-center" id="mapViewport">
+          <div id="mapEmptyState" class="py-16 px-6 text-center flex flex-col items-center justify-center">
+            <div class="w-14 h-14 rounded-2xl bg-[var(--bg-tertiary)] flex items-center justify-center mb-3 text-[var(--accent)]">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
               </svg>
-              <p data-editable="mapTitle" class="font-semibold text-sm">Интерактивная карта регионов</p>
-              <p data-editable="mapSubtitle" class="text-xs text-[var(--text-secondary)] mt-1">Карта пока не загружена</p>
             </div>
+            <p class="text-[15px] font-semibold" data-edit-key="mapEmptyTitle">Карта пока не загружена</p>
+            <p class="text-[12px] text-[var(--text-secondary)] mt-1 max-w-[240px]" data-edit-key="mapEmptySub">
+              Владелец может загрузить изображение карты в разделе «Профиль» → «Спецменю».
+            </p>
+          </div>
+          <div id="mapImgWrap" class="map-img-inner hidden">
+            <img id="mapImageEl" src="" alt="Карта мира" class="w-full h-auto block rounded-xl" />
           </div>
         </div>
-        <div>
-          <p data-editable="sectionRegionsTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Регионы</p>
-          <div class="ios-card" id="regionsList"></div>
-        </div>
-      </section>
-<!-- ... existing code ... -->
-        <!-- Character Fields (12-grapheme limit for nick + 2-option status selector) -->
-        <div>
-          <p data-editable="sectionCharTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Персонаж</p>
-          <div class="ios-card p-4 space-y-3.5">
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span data-editable="nickLabel" class="text-[var(--text-secondary)]">Короткий ник (до 12 символов)</span>
-                <span id="nickCounter" class="text-[var(--text-secondary)]">0 / 12</span>
-              </div>
-              <input id="inputNick" type="text" placeholder="Например: Князь"
-                class="w-full px-3 py-2 rounded-xl bg-[var(--bg-primary)] text-sm outline-none border border-[var(--separator)] focus:border-[var(--accent)]" />
-            </div>
-            <div>
-              <span data-editable="statusLabel" class="text-xs text-[var(--text-secondary)] block mb-1.5">Статус в игре</span>
-              <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="statusBtnPlaying" onclick="selectPlayingStatus('playing')"
-                  class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all border">
-                  Играет
-                </button>
-                <button type="button" id="statusBtnNotPlaying" onclick="selectPlayingStatus('not_playing')"
-                  class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all border">
-                  Не играет
-                </button>
-              </div>
-            </div>
-            <button onclick="saveProfileFields()" class="w-full py-2.5 rounded-xl bg-[var(--accent)] text-white text-sm font-semibold active:opacity-80">
-              <span data-editable="saveProfileBtn">Сохранить</span>
-            </button>
-          </div>
-        </div>
+      </div>
+    </section>
 
-        <!-- Members quick link for regular players -->
-        <div>
-          <div class="ios-card">
-            <div class="ios-row cursor-pointer" onclick="openPage('page-members')">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-indigo-500 text-white flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
-                </div>
-                <span data-editable="profileMembersLink" class="text-[15px] font-medium">Список участников</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span id="profileMembersBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">0</span>
-                <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-              </div>
-            </div>
-          </div>
+    <!-- ================= TAB 3: ПРОФИЛЬ ================= -->
+    <section id="tab-profile" class="hidden space-y-5">
+      <!-- Profile Header Card -->
+      <div class="ios-card p-4 flex items-center gap-3.5">
+        <div id="profileAvatar" class="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-[22px] font-bold flex items-center justify-center shrink-0">
+          U
         </div>
-
-        <!-- Appearance / Theme & Animations -->
-        <div>
-          <p data-editable="sectionAppearanceTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Оформление</p>
-          <div class="ios-card">
-            <div class="p-4 space-y-2.5">
-              <span data-editable="themeLabel" class="text-[15px] font-medium block">Тема</span>
-              <div class="ios-segmented" id="themeSegmented">
-                <button type="button" class="ios-seg-btn" data-theme="system" onclick="setThemeMode('system')"><span data-editable="themeOptSystem">Как в TG</span></button>
-                <button type="button" class="ios-seg-btn" data-theme="light" onclick="setThemeMode('light')"><span data-editable="themeOptLight">Светлая</span></button>
-                <button type="button" class="ios-seg-btn" data-theme="dark" onclick="setThemeMode('dark')"><span data-editable="themeOptDark">Тёмная</span></button>
-              </div>
-            </div>
-            <div class="ios-row">
-              <div>
-                <span data-editable="animLabel" class="text-[15px] font-medium block">Анимации</span>
-                <span data-editable="animHint" class="text-[11px] text-[var(--text-secondary)]">Плавные переходы окон и вкладок</span>
-              </div>
-              <div id="animationsToggle" class="ios-switch" onclick="toggleAnimations()"></div>
-            </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <p id="profileDisplayName" class="text-[17px] font-bold truncate">Гость</p>
+            <span id="profileStatusPill" class="text-[11px] font-semibold px-2 py-0.5 rounded-full status-pill-playing shrink-0">Играет</span>
           </div>
-        </div>
-
-        <!-- Owner-only controls -->
-        <div id="ownerControlsSection" class="hidden">
-          <p data-editable="sectionAdminTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Администрирование</p>
-          <div class="ios-card">
-            <div class="ios-row">
-              <div>
-                <span data-editable="viewModeLabel" class="text-[15px] font-medium block">Режим просмотра: Участник</span>
-                <span data-editable="viewModeHint" class="text-[11px] text-[var(--text-secondary)]">Предпросмотр от лица игрока</span>
-              </div>
-              <div id="viewModeSwitch" class="ios-switch" onclick="toggleViewAsMember()"></div>
-            </div>
-            <div id="specialMenuRow" class="ios-row cursor-pointer" onclick="openPage('page-admin')">
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
-                </div>
-                <span data-editable="specialMenuLabel" class="text-[15px] font-semibold">Спецменю</span>
-              </div>
-              <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-            </div>
-          </div>
-        </div>
-      </section>
-<!-- ... existing code ... -->
-    <div class="px-4 pt-4 max-w-xl mx-auto space-y-5">
-      <!-- Upload Map Section -->
-      <div>
-        <p data-editable="adminMapSectionTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Загрузить карту</p>
-        <div class="ios-card p-4 space-y-3">
-          <div class="space-y-2">
-            <label class="w-full py-2.5 px-3 rounded-xl bg-[var(--accent)] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:opacity-85">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
-              <span data-editable="uploadMapFileBtn">Выбрать файл с устройства</span>
-              <input id="mapFileInput" type="file" accept="image/*" class="hidden" onchange="handleMapFileUpload(event)" />
-            </label>
-          </div>
-          <div class="flex gap-2">
-            <input id="mapUrlInput" type="url" placeholder="Или вставьте URL изображения..."
-              class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--bg-primary)] text-xs border border-[var(--separator)] outline-none focus:border-[var(--accent)]" />
-            <button type="button" onclick="saveMapUrl()" class="px-3.5 py-2 rounded-xl bg-[var(--bg-tertiary)] text-xs font-semibold shrink-0 active:opacity-80">
-              <span data-editable="saveMapUrlBtn">OK</span>
-            </button>
-          </div>
-          <button type="button" onclick="clearMapImage()" class="w-full py-2 rounded-xl bg-red-500/10 text-[var(--danger)] text-xs font-semibold active:opacity-80">
-            <span data-editable="clearMapBtn">Очистить / сбросить карту</span>
-          </button>
-          <p data-editable="mapUploadHint" class="text-[11px] text-[var(--text-secondary)]">Карта сохраняется локально и сразу отображается во вкладке «Карта».</p>
+          <p id="profileUsername" class="text-[13px] text-[var(--text-secondary)] truncate">@guest</p>
+          <p id="profileIdMeta" class="text-[11px] text-[var(--text-secondary)] mt-0.5">ID: —</p>
         </div>
       </div>
 
+      <!-- Editable Character Nick (12-grapheme limit) + 2-State Status Selector -->
       <div>
-        <p data-editable="adminListsSectionTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Участники</p>
+        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5" data-edit-key="profileCharHeader">Персонаж</p>
+        <div class="ios-card p-4 space-y-4">
+          <div>
+            <div class="flex items-center justify-between text-[12px] mb-1.5">
+              <span class="text-[var(--text-secondary)]" data-edit-key="nickFieldLabel">Ник (до 12 символов)</span>
+              <span id="nickCounter" class="text-[var(--text-secondary)] font-medium">0/12</span>
+            </div>
+            <input id="inputNick" type="text" placeholder="Введите ник..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] text-[14px] text-[var(--text-primary)] outline-none border border-[var(--separator)] focus:border-[var(--accent)]" />
+          </div>
+
+          <div>
+            <span class="text-[12px] text-[var(--text-secondary)] block mb-1.5" data-edit-key="statusFieldLabel">Статус в игре</span>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" id="btnStatusNotPlaying" onclick="setMyPlayStatus('not_playing')"
+                class="py-2.5 px-3 rounded-xl text-[14px] font-semibold border anim-transition">
+                <span data-edit-key="statusNotPlayingLabel">Не играет</span>
+              </button>
+              <button type="button" id="btnStatusPlaying" onclick="setMyPlayStatus('playing')"
+                class="py-2.5 px-3 rounded-xl text-[14px] font-semibold border anim-transition">
+                <span data-edit-key="statusPlayingLabel">Играет</span>
+              </button>
+            </div>
+            <p class="text-[11px] text-[var(--text-secondary)] mt-1.5" data-edit-key="statusFieldHint">
+              Выбранный статус сразу виден всем в списке участников.
+            </p>
+          </div>
+
+          <button type="button" onclick="saveProfileNick()"
+            class="w-full py-2.5 rounded-xl bg-[var(--accent)] text-white text-[14px] font-semibold active:opacity-80">
+            <span data-edit-key="saveNickBtn">Сохранить ник</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Public Members List Link (for ALL users) -->
+      <div>
+        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5" data-edit-key="communityHeader">Сообщество</p>
         <div class="ios-card">
-          <div class="ios-row cursor-pointer" onclick="openPage('page-members')">
-            <div>
-              <span data-editable="adminMembersRowTitle" class="text-[15px] font-medium block">Список участников</span>
-              <span data-editable="adminMembersRowHint" class="text-[11px] text-[var(--text-secondary)]">Игроки, статусы, роли и баны</span>
+          <div class="ios-row tappable cursor-pointer" onclick="openPage('page-members')">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+              </div>
+              <div>
+                <p class="text-[15px] font-medium" data-edit-key="membersLinkTitle">Список участников</p>
+                <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="membersLinkSub">Игроки и их текущий статус</p>
+              </div>
             </div>
             <div class="flex items-center gap-2">
-              <span id="menuMembersBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">0</span>
+              <span id="profileMembersCount" class="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">0</span>
               <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- Appearance & Animations Settings -->
       <div>
-        <p data-editable="adminToolsSectionTitle" class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5">Инструменты</p>
+        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5" data-edit-key="settingsHeader">Настройки</p>
+        <div class="ios-card">
+          <div class="p-4 space-y-2.5 border-b border-[var(--separator)]">
+            <p class="text-[15px] font-medium" data-edit-key="themeLabel">Тема оформления</p>
+            <div class="ios-segmented" id="themeSegmented">
+              <button type="button" class="ios-seg-btn" data-theme="system" onclick="setThemeMode('system')">
+                <span data-edit-key="themeSystemLabel">Как в TG</span>
+              </button>
+              <button type="button" class="ios-seg-btn" data-theme="light" onclick="setThemeMode('light')">
+                <span data-edit-key="themeLightLabel">Светлая</span>
+              </button>
+              <button type="button" class="ios-seg-btn" data-theme="dark" onclick="setThemeMode('dark')">
+                <span data-edit-key="themeDarkLabel">Тёмная</span>
+              </button>
+            </div>
+          </div>
+          <div class="ios-row">
+            <div>
+              <p class="text-[15px] font-medium" data-edit-key="animToggleTitle">Анимации</p>
+              <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="animToggleSub">Плавные переходы экранов и кнопок</p>
+            </div>
+            <div id="animSwitch" class="ios-switch on" onclick="toggleAnimations()"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OWNER-ONLY SECTION (hidden for outsiders) -->
+      <div id="ownerOnlyBlock" class="hidden">
+        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5" data-edit-key="ownerHeader">Владелец</p>
+        <div class="ios-card">
+          <!-- View Mode Toggle -->
+          <div class="ios-row">
+            <div>
+              <p class="text-[15px] font-medium" data-edit-key="viewModeToggleTitle">Режим: Участник</p>
+              <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="viewModeToggleSub">Предпросмотр глазами игрока</p>
+            </div>
+            <div id="viewAsMemberSwitch" class="ios-switch" onclick="toggleViewAsMember()"></div>
+          </div>
+
+          <!-- Special Menu Row (only when in Owner view mode) -->
+          <div id="specialMenuLinkRow" class="ios-row tappable cursor-pointer" onclick="openPage('page-admin')">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg bg-slate-800 dark:bg-slate-600 text-white flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </div>
+              <div>
+                <p class="text-[15px] font-semibold" data-edit-key="specialMenuTitle">Спецменю</p>
+                <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="specialMenuSub">Карта, редактирование текстов и сброс</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-secondary)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Tab Bar -->
+  <nav class="tab-bar ios-blur">
+    <div class="max-w-xl mx-auto grid grid-cols-3 h-[56px]">
+      <button type="button" class="tab-btn active flex flex-col items-center justify-center gap-0.5" data-tab="main" onclick="switchTab('main')">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg>
+        <span class="text-[10px] font-semibold" data-edit-key="navMain">Основное</span>
+      </button>
+      <button type="button" class="tab-btn flex flex-col items-center justify-center gap-0.5" data-tab="map" onclick="switchTab('map')">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z"/></svg>
+        <span class="text-[10px] font-semibold" data-edit-key="navMap">Карта</span>
+      </button>
+      <button type="button" class="tab-btn flex flex-col items-center justify-center gap-0.5" data-tab="profile" onclick="switchTab('profile')">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+        <span class="text-[10px] font-semibold" data-edit-key="navProfile">Профиль</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= NESTED PAGE: ПРАВИЛА ================= -->
+  <div id="page-rules" class="nested-page hidden-right">
+    <header class="ios-blur sticky top-0 z-10 border-b border-[var(--separator)] px-3 py-3 flex items-center">
+      <button type="button" onclick="goBack()" class="flex items-center gap-0.5 text-[var(--accent)] font-medium text-[15px] active:opacity-60">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+        <span data-edit-key="backBtn">Назад</span>
+      </button>
+      <h2 class="text-[16px] font-semibold mx-auto pr-12" data-edit-key="pageRulesTitle">Правила</h2>
+    </header>
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-3">
+      <div class="ios-card p-4 space-y-2.5">
+        <h3 class="text-[15px] font-semibold" data-edit-key="rulesHeading">Основные положения</h3>
+        <p class="text-[14px] text-[var(--text-secondary)] whitespace-pre-line leading-relaxed" data-edit-key="rulesBody">1. Уважайте всех участников сообщества и администрацию.
+2. Запрещён спам, флуд и неконструктивные конфликты.
+3. Соблюдайте логику игрового мира и формат постов.</p>
+      </div>
+      <p class="text-[12px] text-[var(--text-secondary)] px-3" data-edit-key="rulesFooter">Нарушение правил может привести к блокировке.</p>
+    </div>
+  </div>
+
+  <!-- ================= NESTED PAGE: ПРИМЕРЫ ОФОРМЛЕНИЯ ================= -->
+  <div id="page-examples" class="nested-page hidden-right">
+    <header class="ios-blur sticky top-0 z-10 border-b border-[var(--separator)] px-3 py-3 flex items-center">
+      <button type="button" onclick="goBack()" class="flex items-center gap-0.5 text-[var(--accent)] font-medium text-[15px] active:opacity-60">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+        <span data-edit-key="backBtn">Назад</span>
+      </button>
+      <h2 class="text-[16px] font-semibold mx-auto pr-12" data-edit-key="pageExamplesTitle">Примеры оформления</h2>
+    </header>
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-3">
+      <div class="ios-card p-4 space-y-2.5">
+        <h3 class="text-[15px] font-semibold" data-edit-key="examplesHeading">Шаблон игрового поста</h3>
+        <p class="text-[14px] text-[var(--text-secondary)] whitespace-pre-line leading-relaxed" data-edit-key="examplesBody">• Действие — обычным текстом
+• Речь — «в кавычках» или через тире
+• Мысли — в скобках или курсивом</p>
+      </div>
+      <p class="text-[12px] text-[var(--text-secondary)] px-3" data-edit-key="examplesFooter">Придерживайтесь единого стиля, чтобы другим было удобно читать.</p>
+    </div>
+  </div>
+
+  <!-- ================= NESTED PAGE: ПРИМЕР РЕГИСТРАЦИИ ================= -->
+  <div id="page-registration" class="nested-page hidden-right">
+    <header class="ios-blur sticky top-0 z-10 border-b border-[var(--separator)] px-3 py-3 flex items-center">
+      <button type="button" onclick="goBack()" class="flex items-center gap-0.5 text-[var(--accent)] font-medium text-[15px] active:opacity-60">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+        <span data-edit-key="backBtn">Назад</span>
+      </button>
+      <h2 class="text-[16px] font-semibold mx-auto pr-12" data-edit-key="pageRegTitle">Пример регистрации</h2>
+    </header>
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-3">
+      <div class="ios-card p-4 space-y-2.5">
+        <h3 class="text-[15px] font-semibold" data-edit-key="regHeading">Анкета персонажа</h3>
+        <p class="text-[14px] text-[var(--text-secondary)] whitespace-pre-line leading-relaxed" data-edit-key="regBody">1. Имя / ник персонажа
+2. Фракция / сторона
+3. Краткая биография
+4. Подтверждение ознакомления с правилами</p>
+      </div>
+      <p class="text-[12px] text-[var(--text-secondary)] px-3" data-edit-key="regFooter">Заполните анкету и укажите свой статус в профиле.</p>
+    </div>
+  </div>
+
+  <!-- ================= NESTED PAGE: О СЕЗОНЕ ================= -->
+  <div id="page-season" class="nested-page hidden-right">
+    <header class="ios-blur sticky top-0 z-10 border-b border-[var(--separator)] px-3 py-3 flex items-center">
+      <button type="button" onclick="goBack()" class="flex items-center gap-0.5 text-[var(--accent)] font-medium text-[15px] active:opacity-60">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+        <span data-edit-key="backBtn">Назад</span>
+      </button>
+      <h2 class="text-[16px] font-semibold mx-auto pr-12" data-edit-key="pageSeasonTitle">О сезоне</h2>
+    </header>
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-3">
+      <div class="ios-card p-4 space-y-2.5">
+        <h3 class="text-[15px] font-semibold" data-edit-key="seasonHeading">Текущий сезон</h3>
+        <p class="text-[14px] text-[var(--text-secondary)] whitespace-pre-line leading-relaxed" data-edit-key="seasonBody">Здесь описывается эпоха, ключевые события, цели и главные механики текущего RP-сезона.</p>
+      </div>
+      <p class="text-[12px] text-[var(--text-secondary)] px-3" data-edit-key="seasonFooter">Информация обновляется владельцем проекта.</p>
+    </div>
+  </div>
+
+  <!-- ================= NESTED PAGE: СПИСОК УЧАСТНИКОВ (PUBLIC) ================= -->
+  <div id="page-members" class="nested-page hidden-right">
+    <header class="ios-blur sticky top-0 z-10 border-b border-[var(--separator)] px-3 py-3 flex items-center">
+      <button type="button" onclick="goBack()" class="flex items-center gap-0.5 text-[var(--accent)] font-medium text-[15px] active:opacity-60">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+        <span data-edit-key="backBtn">Назад</span>
+      </button>
+      <h2 class="text-[16px] font-semibold mx-auto pr-12" data-edit-key="pageMembersTitle">Список участников</h2>
+    </header>
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-3">
+      <div class="ios-card" id="membersListContainer"></div>
+      <p class="text-[12px] text-[var(--text-secondary)] px-3" data-edit-key="membersFooter">
+        В списке отображаются все пользователи, подтвердившие вход.
+      </p>
+    </div>
+  </div>
+
+  <!-- ================= NESTED PAGE: СПЕЦМЕНЮ (OWNER ONLY) ================= -->
+  <div id="page-admin" class="nested-page hidden-right">
+    <header class="ios-blur sticky top-0 z-10 border-b border-[var(--separator)] px-3 py-3 flex items-center">
+      <button type="button" onclick="goBack()" class="flex items-center gap-0.5 text-[var(--accent)] font-medium text-[15px] active:opacity-60">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+        <span data-edit-key="backBtn">Назад</span>
+      </button>
+      <h2 class="text-[16px] font-semibold mx-auto pr-12" data-edit-key="pageAdminTitle">Спецменю</h2>
+    </header>
+
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-5">
+      <!-- Editing & Preview Controls -->
+      <div>
+        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5" data-edit-key="adminControlsHeader">Управление</p>
         <div class="ios-card">
           <div class="ios-row">
             <div>
-              <span data-editable="editModeToggleTitle" class="text-[15px] font-medium block">Режим редактирования</span>
-              <span data-editable="editModeToggleHint" class="text-[11px] text-[var(--text-secondary)]">Зажатие любого текста на 2.5 сек</span>
+              <p class="text-[15px] font-medium" data-edit-key="editToggleTitle">Режим редактирования</p>
+              <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="editToggleSub">Зажатие любого текста на 2.5 сек</p>
             </div>
             <div id="editModeSwitch" class="ios-switch" onclick="toggleEditMode()"></div>
           </div>
-          <div class="ios-row cursor-pointer" onclick="resetMyConsent()">
+          <div class="ios-row">
             <div>
-              <span data-editable="resetConsentTitle" class="text-[15px] font-medium text-[var(--accent)] block">Сбросить своё подтверждение входа</span>
-              <span data-editable="resetConsentHint" class="text-[11px] text-[var(--text-secondary)]">Покажет приветственное окно снова</span>
+              <p class="text-[15px] font-medium" data-edit-key="adminViewToggleTitle">Режим: Участник</p>
+              <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="adminViewToggleSub">Посмотреть интерфейс глазами игрока</p>
+            </div>
+            <div id="adminViewAsMemberSwitch" class="ios-switch" onclick="toggleViewAsMember()"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Map Upload Section -->
+      <div>
+        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5" data-edit-key="adminMapHeader">Карта</p>
+        <div class="ios-card p-4 space-y-3">
+          <label class="w-full py-2.5 px-4 rounded-xl bg-[var(--accent)] text-white text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:opacity-85">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+            <span data-edit-key="uploadMapBtn">Загрузить карту</span>
+            <input id="mapFileInput" type="file" accept="image/*" class="hidden" onchange="handleMapUpload(event)" />
+          </label>
+          <button type="button" onclick="clearMapImage()"
+            class="w-full py-2 rounded-xl bg-red-500/15 text-[var(--danger)] text-[13px] font-semibold active:opacity-80">
+            <span data-edit-key="clearMapBtn">Удалить карту</span>
+          </button>
+          <p class="text-[11px] text-[var(--text-secondary)]" data-edit-key="adminMapHint">
+            Изображение сохраняется в localStorage и сразу отображается во вкладке «Карта».
+          </p>
+        </div>
+      </div>
+
+      <!-- Service / Reset Actions -->
+      <div>
+        <p class="text-[12px] font-medium uppercase tracking-wider text-[var(--text-secondary)] px-4 mb-1.5" data-edit-key="adminResetHeader">Сервис</p>
+        <div class="ios-card">
+          <div class="ios-row tappable cursor-pointer" onclick="resetMyConsent()">
+            <div>
+              <p class="text-[15px] font-medium text-[var(--accent)]" data-edit-key="resetConsentBtn">Сбросить своё подтверждение входа</p>
+              <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="resetConsentSub">Снова покажет приветственное окно</p>
             </div>
           </div>
-          <div class="ios-row cursor-pointer" onclick="clearDemoData()">
+          <div class="ios-row tappable cursor-pointer" onclick="openResetConfirmModal()">
             <div>
-              <span data-editable="clearDemoTitle" class="text-[15px] font-medium text-[var(--danger)] block">Удалить демо / ботов</span>
-              <span data-editable="clearDemoHint" class="text-[11px] text-[var(--text-secondary)]">Очистит демо-записи навсегда</span>
+              <p class="text-[15px] font-medium text-[var(--danger)]" data-edit-key="clearAllBtn">Очистить все сохранения</p>
+              <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="clearAllSub">Полный сброс текстов, карты и участников</p>
             </div>
           </div>
         </div>
@@ -246,352 +827,795 @@
     </div>
   </div>
 
-  <!-- NESTED PAGE: ACTIVE MEMBERS -->
-<!-- ... existing code ... -->
-  <!-- WELCOME / CONSENT POPUP MODAL -->
+  <!-- ================= FIRST-LAUNCH WELCOME MODAL ================= -->
   <div id="welcomeModal" class="modal-backdrop">
-    <div class="ios-card modal-card w-full max-w-sm p-6 text-center space-y-4">
-      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-md">
-        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-        </svg>
-      </div>
-      <div class="space-y-1.5">
-        <h3 data-editable="welcomeTitle" class="text-lg font-bold">Добро пожаловать в RP</h3>
-        <p data-editable="welcomeBody" class="text-xs text-[var(--text-secondary)] leading-relaxed">
-          Нажимая кнопку ниже, вы подтверждаете ознакомление с правилами сообщества и автоматически попадаете в список участников.
+    <div class="modal-sheet space-y-4">
+      <div class="w-10 h-1 rounded-full bg-[var(--bg-tertiary)] mx-auto -mt-2 mb-2"></div>
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center mx-auto shadow-md">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+        </div>
+        <h2 class="text-[20px] font-bold" data-edit-key="welcomeTitle">Добро пожаловать в RP</h2>
+        <p class="text-[14px] text-[var(--text-secondary)] leading-relaxed" data-edit-key="welcomeBody">
+          Нажимая кнопку ниже, вы подтверждаете вход и сразу попадаете в общий список участников.
+        </p>
+        <p class="text-[11px] text-[var(--text-secondary)]" data-edit-key="welcomeNote">
+          Вы всегда сможете изменить свой ник и статус во вкладке «Профиль».
         </p>
       </div>
-      <button onclick="confirmEntryConsent()" class="w-full py-3 rounded-xl bg-[var(--accent)] text-white text-sm font-semibold active:opacity-85">
-        <span data-editable="welcomeBtn">Подтвердить вход</span>
+      <button type="button" onclick="confirmWelcomeEntry()"
+        class="w-full py-3.5 rounded-2xl bg-[var(--accent)] text-white text-[15px] font-semibold active:opacity-85">
+        <span data-edit-key="welcomeBtn">Подтвердить вход</span>
       </button>
     </div>
   </div>
-<!-- ... existing code ... -->
-    const defaultTexts = {
-      heroTitle: 'Добро пожаловать в мир',
-      heroSubtitle: 'Изучайте карту, следите за правилами и управляйте своим персонажем.',
-      editModeHint: 'Режим редактирования включён: зажмите любой текст на 2.5 сек.',
-      sectionDirsTitle: 'Разделы',
-      linkMembersTitle: 'Список участников',
-      linkRulesTitle: 'Правила',
-      linkInfoTitle: 'Информация',
-      linkAboutTitle: 'О проекте',
-      mapTitle: 'Интерактивная карта регионов',
-      mapSubtitle: 'Карта пока не загружена',
-      sectionRegionsTitle: 'Регионы',
-      sectionCharTitle: 'Персонаж',
-      nickLabel: 'Короткий ник (до 12 символов)',
-      statusLabel: 'Статус в игре',
-      saveProfileBtn: 'Сохранить',
-      profileMembersLink: 'Список участников',
-      sectionAppearanceTitle: 'Оформление',
-      themeLabel: 'Тема',
-      themeOptSystem: 'Как в TG',
-      themeOptLight: 'Светлая',
-      themeOptDark: 'Тёмная',
-      animLabel: 'Анимации',
-      animHint: 'Плавные переходы окон и вкладок',
-      sectionAdminTitle: 'Администрирование',
-      viewModeLabel: 'Режим просмотра: Участник',
-      viewModeHint: 'Предпросмотр от лица игрока',
-      specialMenuLabel: 'Спецменю',
-      adminMapSectionTitle: 'Загрузить карту',
-      uploadMapFileBtn: 'Выбрать файл с устройства',
-      saveMapUrlBtn: 'OK',
-      clearMapBtn: 'Очистить / сбросить карту',
-      mapUploadHint: 'Карта сохраняется локально и сразу отображается во вкладке «Карта».',
-      adminListsSectionTitle: 'Участники',
-      adminMembersRowTitle: 'Список участников',
-      adminMembersRowHint: 'Игроки, статусы, роли и баны',
-      adminToolsSectionTitle: 'Инструменты',
-      editModeToggleTitle: 'Режим редактирования',
-      editModeToggleHint: 'Зажатие любого текста на 2.5 сек',
-      resetConsentTitle: 'Сбросить своё подтверждение входа',
-      resetConsentHint: 'Покажет приветственное окно снова',
-      clearDemoTitle: 'Удалить демо / ботов',
-      clearDemoHint: 'Очистит демо-записи навсегда',
-      welcomeTitle: 'Добро пожаловать в RP',
-      welcomeBody: 'Нажимая кнопку ниже, вы подтверждаете ознакомление с правилами сообщества и автоматически попадаете в список участников.',
-      welcomeBtn: 'Подтвердить вход',
+
+  <!-- ================= HOLD-TO-EDIT MODAL ================= -->
+  <div id="editTextModal" class="modal-backdrop">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-[17px] font-bold">Редактировать текст</h3>
+        <button type="button" onclick="closeEditTextModal()" class="text-[14px] font-medium text-[var(--text-secondary)]">Отмена</button>
+      </div>
+      <textarea id="editTextArea" rows="4"
+        class="w-full p-3 rounded-xl bg-[var(--bg-primary)] text-[14px] text-[var(--text-primary)] border border-[var(--separator)] outline-none focus:border-[var(--accent)] resize-none"></textarea>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" onclick="closeEditTextModal()" class="py-2.5 rounded-xl bg-[var(--bg-tertiary)] text-[14px] font-semibold">Отмена</button>
+        <button type="button" onclick="saveEditedText()" class="py-2.5 rounded-xl bg-[var(--accent)] text-white text-[14px] font-semibold">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRM RESET MODAL (NO alert/confirm) ================= -->
+  <div id="resetConfirmModal" class="modal-backdrop">
+    <div class="modal-sheet space-y-4">
+      <h3 class="text-[18px] font-bold text-center">Очистить все сохранения?</h3>
+      <p class="text-[13px] text-[var(--text-secondary)] text-center">
+        Все изменённые тексты, загруженная карта и список участников будут удалены без возможности восстановления.
+      </p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" onclick="closeResetConfirmModal()" class="py-2.5 rounded-xl bg-[var(--bg-tertiary)] text-[14px] font-semibold">Отмена</button>
+        <button type="button" onclick="confirmFullReset()" class="py-2.5 rounded-xl bg-[var(--danger)] text-white text-[14px] font-semibold">Очистить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. CONSTANTS & TELEGRAM WEBAPP INIT
+    // =========================================================
+    const OWNER_ID = 7715562766;
+    const STORAGE_KEY = 'rp_miniapp_state_v3';
+    const HOLD_DURATION_MS = 2500;
+    const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 15;
+
+    const tg = window.Telegram?.WebApp || null;
+    if (tg) {
+      try {
+        tg.ready();
+        tg.expand();
+      } catch (e) {}
+    }
+
+    const tgUser = tg?.initDataUnsafe?.user || null;
+    const currentUserId = tgUser?.id ? Number(tgUser.id) : null;
+    const currentUserKey = currentUserId ? String(currentUserId) : 'guest_local';
+    const isRealOwner = currentUserId === OWNER_ID;
+
+    // =========================================================
+    // 2. DEFAULT EDITABLE TEXTS DICTIONARY
+    // =========================================================
+    const DEFAULT_TEXTS = {
+      tabMainTitle: 'Основное',
+      tabMapTitle: 'Карта',
+      tabProfileTitle: 'Профиль',
+      editModeBadge: 'Ред.',
+      heroEyebrow: 'RP Сообщество',
+      heroTitle: 'Добро пожаловать',
+      heroSubtitle: 'Ознакомьтесь с правилами, примерами оформления и информацией о текущем сезоне.',
+      editHintText: 'Режим редактирования включён: зажмите любой текст на 2.5 сек, чтобы изменить его.',
+      mainListHeader: 'Информация',
+      secRulesTitle: 'Правила',
+      secRulesSub: 'Основные положения и запреты',
+      secExamplesTitle: 'Примеры оформления',
+      secExamplesSub: 'Как правильно писать посты',
+      secRegTitle: 'Пример регистрации',
+      secRegSub: 'Шаблон анкеты участника',
+      secSeasonTitle: 'О сезоне',
+      secSeasonSub: 'Эпоха, сюжет и особенности',
+      mainListFooter: 'Нажмите на любой раздел, чтобы открыть подробное описание.',
+      mapCardTitle: 'Карта мира',
+      mapCardSub: 'Актуальное изображение карты',
+      mapEmptyTitle: 'Карта пока не загружена',
+      mapEmptySub: 'Владелец может загрузить изображение карты в разделе «Профиль» → «Спецменю».',
+      profileCharHeader: 'Персонаж',
+      nickFieldLabel: 'Ник (до 12 символов)',
+      statusFieldLabel: 'Статус в игре',
+      statusNotPlayingLabel: 'Не играет',
+      statusPlayingLabel: 'Играет',
+      statusFieldHint: 'Выбранный статус сразу виден всем в списке участников.',
+      saveNickBtn: 'Сохранить ник',
+      communityHeader: 'Сообщество',
+      membersLinkTitle: 'Список участников',
+      membersLinkSub: 'Игроки и их текущий статус',
+      settingsHeader: 'Настройки',
+      themeLabel: 'Тема оформления',
+      themeSystemLabel: 'Как в TG',
+      themeLightLabel: 'Светлая',
+      themeDarkLabel: 'Тёмная',
+      animToggleTitle: 'Анимации',
+      animToggleSub: 'Плавные переходы экранов и кнопок',
+      ownerHeader: 'Владелец',
+      viewModeToggleTitle: 'Режим: Участник',
+      viewModeToggleSub: 'Предпросмотр глазами игрока',
+      specialMenuTitle: 'Спецменю',
+      specialMenuSub: 'Карта, редактирование текстов и сброс',
+      navMain: 'Основное',
+      navMap: 'Карта',
+      navProfile: 'Профиль',
+      backBtn: 'Назад',
+      pageRulesTitle: 'Правила',
       rulesHeading: 'Основные положения',
-      rulesBody: '1. Уважайте участников сообщества и администрацию.\n2. Не нарушайте логику игрового мира.\n3. Все спорные ситуации решаются через владельца проекта.',
-      infoHeading: 'Как начать игру',
-      infoBody: 'При первом входе подтвердите согласие с правилами, и вы сразу появитесь в списке участников.',
-      aboutHeading: 'О проекте',
-      aboutBody: 'Лёгкое Telegram Mini App в стиле iOS для RP-игры.'
+      rulesBody: '1. Уважайте всех участников сообщества и администрацию.\n2. Запрещён спам, флуд и неконструктивные конфликты.\n3. Соблюдайте логику игрового мира и формат постов.',
+      rulesFooter: 'Нарушение правил может привести к блокировке.',
+      pageExamplesTitle: 'Примеры оформления',
+      examplesHeading: 'Шаблон игрового поста',
+      examplesBody: '• Действие — обычным текстом\n• Речь — «в кавычках» или через тире\n• Мысли — в скобках или курсивом',
+      examplesFooter: 'Придерживайтесь единого стиля, чтобы другим было удобно читать.',
+      pageRegTitle: 'Пример регистрации',
+      regHeading: 'Анкета персонажа',
+      regBody: '1. Имя / ник персонажа\n2. Фракция / сторона\n3. Краткая биография\n4. Подтверждение ознакомления с правилами',
+      regFooter: 'Заполните анкету и укажите свой статус в профиле.',
+      pageSeasonTitle: 'О сезоне',
+      seasonHeading: 'Текущий сезон',
+      seasonBody: 'Здесь описывается эпоха, ключевые события, цели и главные механики текущего RP-сезона.',
+      seasonFooter: 'Информация обновляется владельцем проекта.',
+      pageMembersTitle: 'Список участников',
+      membersFooter: 'В списке отображаются все пользователи, подтвердившие вход.',
+      pageAdminTitle: 'Спецменю',
+      adminControlsHeader: 'Управление',
+      editToggleTitle: 'Режим редактирования',
+      editToggleSub: 'Зажатие любого текста на 2.5 сек',
+      adminViewToggleTitle: 'Режим: Участник',
+      adminViewToggleSub: 'Посмотреть интерфейс глазами игрока',
+      adminMapHeader: 'Карта',
+      uploadMapBtn: 'Загрузить карту',
+      clearMapBtn: 'Удалить карту',
+      adminMapHint: 'Изображение сохраняется в localStorage и сразу отображается во вкладке «Карта».',
+      adminResetHeader: 'Сервис',
+      resetConsentBtn: 'Сбросить своё подтверждение входа',
+      resetConsentSub: 'Снова покажет приветственное окно',
+      clearAllBtn: 'Очистить все сохранения',
+      clearAllSub: 'Полный сброс текстов, карты и участников',
+      welcomeTitle: 'Добро пожаловать в RP',
+      welcomeBody: 'Нажимая кнопку ниже, вы подтверждаете вход и сразу попадаете в общий список участников.',
+      welcomeNote: 'Вы всегда сможете изменить свой ник и статус во вкладке «Профиль».',
+      welcomeBtn: 'Подтвердить вход'
     };
-<!-- ... existing code ... -->
+
+    // =========================================================
+    // 3. STATE MANAGEMENT
+    // =========================================================
     function createDefaultState() {
       return {
         themeMode: 'system', // 'system' | 'light' | 'dark'
         animationsEnabled: true,
         viewAsMember: false,
         editMode: false,
-        demoCleared: true,
         mapImage: '',
         acceptedUsers: {},
-        texts: { ...defaultTexts },
-        regions: [...defaultRegions],
-        profile: { nick: '', playStatus: 'playing' },
+        texts: { ...DEFAULT_TEXTS },
+        profile: {
+          nick: '',
+          playStatus: 'playing' // 'playing' | 'not_playing'
+        },
         members: []
       };
     }
-<!-- ... existing code ... -->
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
         return {
           ...createDefaultState(),
           ...parsed,
-          texts: { ...defaultTexts, ...(parsed.texts || {}) },
+          texts: { ...DEFAULT_TEXTS, ...(parsed.texts || {}) },
           profile: {
-            nick: parsed.profile?.nick || '',
+            nick: typeof parsed.profile?.nick === 'string' ? parsed.profile.nick : '',
             playStatus: parsed.profile?.playStatus === 'not_playing' ? 'not_playing' : 'playing'
           },
           mapImage: typeof parsed.mapImage === 'string' ? parsed.mapImage : '',
-          acceptedUsers: parsed.acceptedUsers || {},
-          regions: Array.isArray(parsed.regions) && parsed.regions.length ? parsed.regions : [...defaultRegions],
+          acceptedUsers: parsed.acceptedUsers && typeof parsed.acceptedUsers === 'object' ? parsed.acceptedUsers : {},
           members: Array.isArray(parsed.members) ? parsed.members : []
         };
-<!-- ... existing code ... -->
-    function confirmEntryConsent() {
-      state.acceptedUsers[currentUserKey] = true;
-      const nowStr = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-      const displayName = state.profile.nick || (tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : 'Гость');
-      const username = tgUser?.username ? `@${tgUser.username}` : 'без username';
-      const entryId = currentUserId || Date.now();
-
-      const existing = state.members.find(m => String(m.id) === String(entryId));
-      if (!existing) {
-        state.members.unshift({
-          id: entryId,
-          name: displayName,
-          username,
-          timestamp: nowStr,
-          playStatus: state.profile.playStatus || 'playing',
-          role: isRealOwner ? 'admin' : 'member',
-          banned: false
-        });
+      } catch (e) {
+        return createDefaultState();
       }
-
-      saveState();
-      document.getElementById('welcomeModal').classList.remove('open');
-      renderAll();
-      showToast('Вы добавлены в список участников');
     }
-<!-- ... existing code ... -->
-    function openPage(pageId) {
-      if (pageId === 'page-admin' && !isEffectiveAdmin()) {
-        showToast('Доступ только для владельца');
-        return;
+
+    let state = loadState();
+    let currentTab = 'main';
+    let pageStack = [];
+    let mapZoom = 1;
+    let activeEditKey = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Не удалось сохранить (возможно, карта слишком большая)');
       }
+    }
+
+    function isEffectiveOwner() {
+      return isRealOwner && !state.viewAsMember;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Grapheme helpers (strict 12-grapheme limit)
+    const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter
+      ? new Intl.Segmenter('ru', { granularity: 'grapheme' })
+      : null;
+
+    function getGraphemes(str) {
+      if (segmenter) {
+        return Array.from(segmenter.segment(str), s => s.segment);
+      }
+      return Array.from(str);
+    }
+
+    function countGraphemes(str) {
+      return getGraphemes(str).length;
+    }
+
+    function limitGraphemes(str, max) {
+      const list = getGraphemes(str);
+      return list.length > max ? list.slice(0, max).join('') : str;
+    }
+
+    // =========================================================
+    // 4. TOAST & HAPTICS
+    // =========================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function hapticImpact(type = 'light') {
+      try {
+        tg?.HapticFeedback?.impactOccurred?.(type);
+      } catch (e) {}
+    }
+
+    // =========================================================
+    // 5. THEME & ANIMATIONS
+    // =========================================================
+    function applyThemeAndAnimations() {
+      const root = document.documentElement;
+      let isDark = false;
+      if (state.themeMode === 'dark') {
+        isDark = true;
+      } else if (state.themeMode === 'light') {
+        isDark = false;
+      } else {
+        isDark = tg?.colorScheme === 'dark' ||
+          (!tg?.colorScheme && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+      }
+      root.classList.toggle('dark', isDark);
+
+      document.body.classList.toggle('animations-enabled', Boolean(state.animationsEnabled));
+      document.getElementById('animSwitch').classList.toggle('on', Boolean(state.animationsEnabled));
+
+      document.querySelectorAll('#themeSegmented .ios-seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.theme === state.themeMode);
+      });
+    }
+
+    function setThemeMode(mode) {
+      state.themeMode = mode;
+      saveState();
+      applyThemeAndAnimations();
+      hapticImpact('light');
+    }
+
+    function toggleAnimations() {
+      state.animationsEnabled = !state.animationsEnabled;
+      saveState();
+      applyThemeAndAnimations();
+      hapticImpact('light');
+    }
+
+    if (tg?.onEvent) {
+      tg.onEvent('themeChanged', () => {
+        if (state.themeMode === 'system') applyThemeAndAnimations();
+      });
+    }
+
+    // =========================================================
+    // 6. TABS & NESTED PAGE NAVIGATION (+ TG BackButton sync)
+    // =========================================================
+    function updateHeaderTitle() {
+      const headerEl = document.getElementById('mainHeaderTitle');
+      const mapKeys = { main: 'tabMainTitle', map: 'tabMapTitle', profile: 'tabProfileTitle' };
+      const key = mapKeys[currentTab] || 'tabMainTitle';
+      headerEl.dataset.editKey = key;
+      headerEl.textContent = state.texts[key] ?? DEFAULT_TEXTS[key];
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['main', 'map', 'profile'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      updateHeaderTitle();
+      hapticImpact('light');
+    }
+
+    function syncBackButton() {
+      if (!tg?.BackButton) return;
+      try {
+        if (pageStack.length > 0) {
+          tg.BackButton.show();
+        } else {
+          tg.BackButton.hide();
+        }
+      } catch (e) {}
+    }
+
+    function openPage(pageId) {
       const el = document.getElementById(pageId);
       if (!el) return;
+      if (pageStack[pageStack.length - 1] === pageId) return;
       el.classList.remove('hidden-right');
-      el.classList.add('active');
       pageStack.push(pageId);
       syncBackButton();
-      renderMembersList();
-    }
-<!-- ... existing code ... -->
-    function selectPlayingStatus(status) {
-      state.profile.playStatus = status === 'not_playing' ? 'not_playing' : 'playing';
-      const entryId = currentUserId || 'guest_local';
-      const me = state.members.find(m => String(m.id) === String(entryId));
-      if (me) me.playStatus = state.profile.playStatus;
-      saveState();
-      renderAll();
+      hapticImpact('light');
     }
 
-    function saveProfileFields() {
-      const nick = limitGraphemes(document.getElementById('inputNick').value.trim(), 12);
-      state.profile.nick = nick;
-      if (currentUserId) {
-        const me = state.members.find(m => String(m.id) === String(currentUserId));
-        if (me) {
-          if (nick) me.name = nick;
-          me.playStatus = state.profile.playStatus;
-        }
+    function goBack() {
+      const pageId = pageStack.pop();
+      if (pageId) {
+        document.getElementById(pageId)?.classList.add('hidden-right');
       }
-      saveState();
-      renderAll();
-      showToast('Профиль сохранён');
+      syncBackButton();
+      hapticImpact('light');
     }
 
-    function handleMapFileUpload(event) {
-      if (!isEffectiveAdmin()) return;
+    if (tg?.BackButton?.onClick) {
+      tg.BackButton.onClick(() => goBack());
+    }
+
+    // =========================================================
+    // 7. MAP UPLOAD & ZOOM
+    // =========================================================
+    function handleMapUpload(event) {
+      if (!isEffectiveOwner()) return;
       const file = event.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function (e) {
+      reader.onload = e => {
         state.mapImage = String(e.target.result || '');
+        mapZoom = 1;
         saveState();
-        renderAll();
+        renderMap();
         showToast('Карта загружена');
+        hapticImpact('medium');
       };
+      reader.onerror = () => showToast('Ошибка чтения файла');
       reader.readAsDataURL(file);
     }
 
-    function saveMapUrl() {
-      if (!isEffectiveAdmin()) return;
-      const url = document.getElementById('mapUrlInput').value.trim();
-      if (!url) {
-        showToast('Введите ссылку на изображение');
+    function clearMapImage() {
+      if (!isEffectiveOwner()) return;
+      state.mapImage = '';
+      mapZoom = 1;
+      const input = document.getElementById('mapFileInput');
+      if (input) input.value = '';
+      saveState();
+      renderMap();
+      showToast('Карта удалена');
+    }
+
+    function adjustMapZoom(delta) {
+      mapZoom = Math.min(3, Math.max(0.5, Number((mapZoom + delta).toFixed(2))));
+      applyMapZoom();
+    }
+
+    function resetMapZoom() {
+      mapZoom = 1;
+      applyMapZoom();
+    }
+
+    function applyMapZoom() {
+      const wrap = document.getElementById('mapImgWrap');
+      wrap.style.transform = `scale(${mapZoom})`;
+      document.getElementById('mapZoomLabel').textContent = `${Math.round(mapZoom * 100)}%`;
+    }
+
+    function renderMap() {
+      const empty = document.getElementById('mapEmptyState');
+      const wrap = document.getElementById('mapImgWrap');
+      const img = document.getElementById('mapImageEl');
+      const zoomControls = document.getElementById('mapZoomControls');
+
+      if (state.mapImage) {
+        img.src = state.mapImage;
+        empty.classList.add('hidden');
+        wrap.classList.remove('hidden');
+        zoomControls.classList.remove('hidden');
+        applyMapZoom();
+      } else {
+        img.src = '';
+        empty.classList.remove('hidden');
+        wrap.classList.add('hidden');
+        zoomControls.classList.add('hidden');
+      }
+    }
+
+    // =========================================================
+    // 8. PROFILE, NICK (12 GRAPHEMES), STATUS & MEMBERS
+    // =========================================================
+    function getMyDisplayName() {
+      if (state.profile.nick) return state.profile.nick;
+      if (tgUser) {
+        const full = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim();
+        if (full) return full;
+      }
+      return 'Гость';
+    }
+
+    function getMyUsername() {
+      return tgUser?.username ? `@${tgUser.username}` : 'без username';
+    }
+
+    function upsertMeInMembers() {
+      const existing = state.members.find(m => String(m.id) === currentUserKey);
+      const data = {
+        id: currentUserKey,
+        name: getMyDisplayName(),
+        username: getMyUsername(),
+        playStatus: state.profile.playStatus,
+        isOwner: isRealOwner,
+        banned: existing?.banned || false
+      };
+      if (existing) {
+        Object.assign(existing, data);
+      } else {
+        state.members.unshift(data);
+      }
+    }
+
+    function saveProfileNick() {
+      const input = document.getElementById('inputNick');
+      const cleaned = limitGraphemes(input.value.trim(), 12);
+      state.profile.nick = cleaned;
+      input.value = cleaned;
+      if (state.acceptedUsers[currentUserKey]) {
+        upsertMeInMembers();
+      }
+      saveState();
+      renderAll();
+      showToast('Ник сохранён');
+      hapticImpact('medium');
+    }
+
+    function setMyPlayStatus(status) {
+      state.profile.playStatus = status === 'not_playing' ? 'not_playing' : 'playing';
+      if (state.acceptedUsers[currentUserKey]) {
+        upsertMeInMembers();
+      }
+      saveState();
+      renderAll();
+      hapticImpact('light');
+    }
+
+    function toggleBanMember(id) {
+      if (!isEffectiveOwner()) return;
+      const m = state.members.find(x => String(x.id) === String(id));
+      if (!m || m.isOwner) return;
+      m.banned = !m.banned;
+      saveState();
+      renderMembers();
+      showToast(m.banned ? 'Участник заблокирован' : 'Блокировка снята');
+    }
+
+    function removeMember(id) {
+      if (!isEffectiveOwner()) return;
+      const target = state.members.find(x => String(x.id) === String(id));
+      if (!target || target.isOwner) return;
+      state.members = state.members.filter(x => String(x.id) !== String(id));
+      saveState();
+      renderAll();
+      showToast('Участник удалён');
+    }
+
+    function renderMembers() {
+      const container = document.getElementById('membersListContainer');
+      const count = state.members.length;
+      const playingCount = state.members.filter(m => m.playStatus !== 'not_playing' && !m.banned).length;
+
+      document.getElementById('profileMembersCount').textContent = String(count);
+      document.getElementById('heroMembersCount').textContent = `Участников: ${count}`;
+      document.getElementById('heroPlayingCount').textContent = `Играют: ${playingCount}`;
+
+      if (!count) {
+        container.innerHTML = `<div class="p-6 text-center text-[13px] text-[var(--text-secondary)]">Пока нет участников</div>`;
         return;
       }
-      state.mapImage = url;
-      saveState();
-      renderAll();
-      showToast('Карта сохранена');
-    }
 
-    function clearMapImage() {
-      if (!isEffectiveAdmin()) return;
-      state.mapImage = '';
-      document.getElementById('mapUrlInput').value = '';
-      document.getElementById('mapFileInput').value = '';
-      saveState();
-      renderAll();
-      showToast('Карта сброшена');
-    }
+      const ownerControls = isEffectiveOwner();
+      container.innerHTML = state.members.map(m => {
+        const isPlaying = m.playStatus !== 'not_playing';
+        const pillClass = isPlaying ? 'status-pill-playing' : 'status-pill-not-playing';
+        const pillText = isPlaying
+          ? escapeHtml(state.texts.statusPlayingLabel || 'Играет')
+          : escapeHtml(state.texts.statusNotPlayingLabel || 'Не играет');
 
-    function clearDemoData() {
-      if (!isEffectiveAdmin()) return;
-      state.demoCleared = true;
-      state.members = state.members.filter(m => !m.isDemo);
-      saveState();
-      renderAll();
-      showToast('Демо-данные и боты удалены');
-    }
-<!-- ... existing code ... -->
-    function renderMembersList() {
-      const membersEl = document.getElementById('membersListContainer');
-      const countStr = String(state.members.length);
-      document.getElementById('menuMembersBadge').textContent = countStr;
-      document.getElementById('homeMembersBadge').textContent = countStr;
-      document.getElementById('profileMembersBadge').textContent = countStr;
-
-      const effectiveAdmin = isEffectiveAdmin();
-
-      if (!state.members.length) {
-        membersEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--text-secondary)]">Список участников пуст</div>`;
-      } else {
-        membersEl.innerHTML = state.members.map(m => {
-          const isPlaying = m.playStatus !== 'not_playing';
-          const statusClass = isPlaying ? 'status-pill-playing' : 'status-pill-not-playing';
-          const statusText = isPlaying ? 'Играет' : 'Не играет';
-          return `
-          <div class="ios-row flex-col items-start gap-2.5">
-            <div class="w-full flex items-center justify-between gap-2">
+        return `
+          <div class="ios-row flex-col items-stretch gap-2">
+            <div class="flex items-center justify-between gap-2.5">
               <div class="min-w-0">
-                <p class="text-[15px] font-semibold truncate ${m.banned ? 'line-through text-[var(--text-secondary)]' : ''}">${escapeHtml(m.name)}</p>
-                <p class="text-xs text-[var(--text-secondary)] truncate">${escapeHtml(m.username || '')} ${effectiveAdmin ? '• ID: ' + escapeHtml(m.id) : ''}</p>
+                <p class="text-[15px] font-semibold truncate ${m.banned ? 'line-through text-[var(--text-secondary)]' : ''}">
+                  ${escapeHtml(m.name)}
+                </p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate">
+                  ${escapeHtml(m.username)}${m.banned ? ' • БАН' : ''}${m.isOwner ? ' • Владелец' : ''}
+                </p>
               </div>
-              <div class="flex flex-col items-end gap-1 shrink-0">
-                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusClass}">${statusText}</span>
-                <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${
-                  m.banned ? 'bg-red-500/15 text-red-500' :
-                  m.role === 'admin' ? 'bg-blue-500/15 text-blue-500' :
-                  'bg-[var(--bg-tertiary)] text-[var(--text-secondary)]'
-                }">
-                  ${m.banned ? 'БАН' : m.role === 'admin' ? 'АДМИН' : 'УЧАСТНИК'}
-                </span>
-              </div>
+              <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${pillClass}">${pillText}</span>
             </div>
-            ${effectiveAdmin ? `
-            <div class="w-full flex gap-1.5">
-              ${isRealOwner ? `<button onclick="toggleAdminRole('${m.id}')" class="flex-1 py-1.5 rounded-lg bg-[var(--bg-tertiary)] text-xs font-semibold">${m.role === 'admin' ? 'Снять админ' : 'Дать админ'}</button>` : ''}
-              <button onclick="toggleBanMember('${m.id}')" class="flex-1 py-1.5 rounded-lg ${m.banned ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)]/15 text-[var(--danger)]'} text-xs font-semibold">
-                ${m.banned ? 'Разбанить' : 'Бан'}
-              </button>
-            </div>` : ''}
+            ${ownerControls && !m.isOwner ? `
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="toggleBanMember('${escapeHtml(m.id)}')"
+                  class="flex-1 py-1.5 rounded-lg text-[12px] font-semibold ${m.banned ? 'bg-green-500/15 text-[var(--success)]' : 'bg-red-500/15 text-[var(--danger)]'}">
+                  ${m.banned ? 'Разбанить' : 'Бан'}
+                </button>
+                <button type="button" onclick="removeMember('${escapeHtml(m.id)}')"
+                  class="flex-1 py-1.5 rounded-lg text-[12px] font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
+                  Удалить
+                </button>
+              </div>
+            ` : ''}
           </div>
         `;
-        }).join('');
-      }
+      }).join('');
     }
 
+    // =========================================================
+    // 9. ADMIN / OWNER CONTROLS & RESET
+    // =========================================================
+    function toggleEditMode() {
+      if (!isEffectiveOwner()) return;
+      state.editMode = !state.editMode;
+      saveState();
+      renderAll();
+      hapticImpact('light');
+      showToast(state.editMode ? 'Режим редактирования включён' : 'Режим редактирования выключен');
+    }
+
+    function toggleViewAsMember() {
+      if (!isRealOwner) return;
+      state.viewAsMember = !state.viewAsMember;
+      if (state.viewAsMember && pageStack.includes('page-admin')) {
+        goBack();
+      }
+      saveState();
+      renderAll();
+      hapticImpact('light');
+    }
+
+    function resetMyConsent() {
+      if (!isEffectiveOwner()) return;
+      delete state.acceptedUsers[currentUserKey];
+      saveState();
+      checkWelcomeModal();
+      showToast('Подтверждение входа сброшено');
+    }
+
+    function openResetConfirmModal() {
+      if (!isEffectiveOwner()) return;
+      document.getElementById('resetConfirmModal').classList.add('open');
+    }
+
+    function closeResetConfirmModal() {
+      document.getElementById('resetConfirmModal').classList.remove('open');
+    }
+
+    function confirmFullReset() {
+      if (!isEffectiveOwner()) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state = createDefaultState();
+      pageStack = [];
+      document.querySelectorAll('.nested-page').forEach(p => p.classList.add('hidden-right'));
+      closeResetConfirmModal();
+      syncBackButton();
+      renderAll();
+      showToast('Все сохранения очищены');
+    }
+
+    // =========================================================
+    // 10. WELCOME MODAL
+    // =========================================================
+    function checkWelcomeModal() {
+      const accepted = Boolean(state.acceptedUsers[currentUserKey]);
+      document.getElementById('welcomeModal').classList.toggle('open', !accepted);
+    }
+
+    function confirmWelcomeEntry() {
+      state.acceptedUsers[currentUserKey] = true;
+      upsertMeInMembers();
+      saveState();
+      document.getElementById('welcomeModal').classList.remove('open');
+      renderAll();
+      hapticImpact('medium');
+      showToast('Добро пожаловать!');
+    }
+
+    // =========================================================
+    // 11. UNIVERSAL HOLD-TO-EDIT (2.5s + SVG RING)
+    // =========================================================
+    let holdRaf = null;
+    let holdStart = 0;
+    let holdTargetKey = null;
+
+    function cancelHold() {
+      if (holdRaf) {
+        cancelAnimationFrame(holdRaf);
+        holdRaf = null;
+      }
+      holdTargetKey = null;
+      document.getElementById('holdProgressWrap').classList.remove('active');
+      document.getElementById('holdProgressCircle').style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE);
+    }
+
+    function startHold(key) {
+      if (!isEffectiveOwner() || !state.editMode || !key) return;
+      cancelHold();
+      holdTargetKey = key;
+      holdStart = performance.now();
+      const wrap = document.getElementById('holdProgressWrap');
+      const circle = document.getElementById('holdProgressCircle');
+      wrap.classList.add('active');
+
+      function tick(now) {
+        const elapsed = now - holdStart;
+        const progress = Math.min(1, elapsed / HOLD_DURATION_MS);
+        circle.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE * (1 - progress));
+        if (progress >= 1) {
+          const k = holdTargetKey;
+          cancelHold();
+          hapticImpact('heavy');
+          openEditTextModal(k);
+          return;
+        }
+        holdRaf = requestAnimationFrame(tick);
+      }
+      holdRaf = requestAnimationFrame(tick);
+    }
+
+    function openEditTextModal(key) {
+      activeEditKey = key;
+      const area = document.getElementById('editTextArea');
+      area.value = state.texts[key] ?? DEFAULT_TEXTS[key] ?? '';
+      document.getElementById('editTextModal').classList.add('open');
+      setTimeout(() => area.focus(), 60);
+    }
+
+    function closeEditTextModal() {
+      activeEditKey = null;
+      document.getElementById('editTextModal').classList.remove('open');
+    }
+
+    function saveEditedText() {
+      if (!activeEditKey) return;
+      state.texts[activeEditKey] = document.getElementById('editTextArea').value;
+      saveState();
+      closeEditTextModal();
+      renderAll();
+      showToast('Текст обновлён');
+    }
+
+    // Event delegation for hold-to-edit on ANY [data-edit-key] element
+    document.addEventListener('pointerdown', e => {
+      if (!isEffectiveOwner() || !state.editMode) return;
+      if (e.target.closest('#editTextModal') || e.target.closest('#resetConfirmModal')) return;
+      const el = e.target.closest('[data-edit-key]');
+      if (!el) return;
+      startHold(el.dataset.editKey);
+    });
+
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => {
+      document.addEventListener(evt, cancelHold);
+    });
+
+    // Live 12-grapheme input enforcement
+    document.getElementById('inputNick').addEventListener('input', e => {
+      const limited = limitGraphemes(e.target.value, 12);
+      if (e.target.value !== limited) e.target.value = limited;
+      document.getElementById('nickCounter').textContent = `${countGraphemes(limited)}/12`;
+    });
+
+    // =========================================================
+    // 12. MASTER RENDER
+    // =========================================================
     function renderAll() {
       applyThemeAndAnimations();
 
-      document.querySelectorAll('[data-editable]').forEach(el => {
-        const key = el.dataset.editable;
-        if (state.texts[key] !== undefined) el.textContent = state.texts[key];
+      // Apply all editable texts
+      document.querySelectorAll('[data-edit-key]').forEach(el => {
+        const key = el.dataset.editKey;
+        if (state.texts[key] !== undefined) {
+          el.textContent = state.texts[key];
+        }
       });
 
-      // Map display
-      const mapImg = document.getElementById('mapImageDisplay');
-      const mapEmpty = document.getElementById('mapEmptyState');
-      if (state.mapImage) {
-        mapImg.src = state.mapImage;
-        mapImg.classList.remove('hidden');
-        mapEmpty.classList.add('hidden');
-      } else {
-        mapImg.src = '';
-        mapImg.classList.add('hidden');
-        mapEmpty.classList.remove('hidden');
-      }
+      const effOwner = isEffectiveOwner();
+      document.body.classList.toggle('edit-mode-active', effOwner && state.editMode);
+      document.getElementById('editHintBanner').classList.toggle('hidden', !(effOwner && state.editMode));
+      document.getElementById('editModeIndicator').classList.toggle('hidden', !(effOwner && state.editMode));
 
-      document.getElementById('regionsList').innerHTML = state.regions.map(r => `
-        <div class="ios-row">
-          <div>
-            <p class="text-[15px] font-medium">${escapeHtml(r.name)}</p>
-            <p class="text-xs text-[var(--text-secondary)]">${escapeHtml(r.note)}</p>
-          </div>
-          <span class="text-xs text-[var(--accent)] font-medium">Открыт</span>
-        </div>
-      `).join('');
+      document.getElementById('editModeSwitch').classList.toggle('on', Boolean(state.editMode));
+      document.getElementById('viewAsMemberSwitch').classList.toggle('on', Boolean(state.viewAsMember));
+      document.getElementById('adminViewAsMemberSwitch').classList.toggle('on', Boolean(state.viewAsMember));
 
-      const effectiveAdmin = isEffectiveAdmin();
-      document.body.classList.toggle('edit-mode-active', effectiveAdmin && state.editMode);
-      document.getElementById('editModeBanner').classList.toggle('hidden', !(effectiveAdmin && state.editMode));
-      document.getElementById('editModeSwitch').classList.toggle('on', state.editMode);
-      document.getElementById('viewModeSwitch').classList.toggle('on', state.viewAsMember);
+      // Strict OWNER_ID visibility
+      document.getElementById('ownerOnlyBlock').classList.toggle('hidden', !isRealOwner);
+      document.getElementById('specialMenuLinkRow').classList.toggle('hidden', !effOwner);
+      document.getElementById('roleBadgeHeader').textContent = effOwner ? 'Владелец' : 'Участник';
 
-      document.getElementById('ownerControlsSection').classList.toggle('hidden', !isRealOwner);
-      document.getElementById('specialMenuRow').classList.toggle('hidden', !effectiveAdmin);
+      // Profile header
+      const displayName = getMyDisplayName();
+      document.getElementById('profileDisplayName').textContent = displayName;
+      document.getElementById('profileAvatar').textContent = (getGraphemes(displayName)[0] || 'U').toUpperCase();
+      document.getElementById('profileUsername').textContent = getMyUsername();
+      document.getElementById('profileIdMeta').textContent = currentUserId ? `Telegram ID: ${currentUserId}` : 'Гость (вне Telegram)';
 
-      document.getElementById('headerBadge').textContent = effectiveAdmin ? 'Владелец' : 'Участник';
-      document.getElementById('profileRoleBadge').textContent = effectiveAdmin ? 'Владелец' : 'Участник';
-
-      const displayName = state.profile.nick || (tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : 'Гость');
-      document.getElementById('profileName').textContent = displayName;
-      document.getElementById('profileAvatar').textContent = (displayName[0] || 'U').toUpperCase();
-      document.getElementById('profileMeta').textContent = currentUserId ? `Telegram ID: ${currentUserId}` : 'Открыто вне Telegram (режим участника)';
-
-      const playingCount = state.members.filter(m => m.playStatus !== 'not_playing' && !m.banned).length;
-      document.getElementById('statusSummaryPlayers').textContent = `Участников: ${state.members.length}`;
-      document.getElementById('statusSummaryPlaying').textContent = `Играют: ${playingCount}`;
-
-      // 2-option status buttons
+      // 2-state status pill in profile header & selector buttons
       const isPlaying = state.profile.playStatus !== 'not_playing';
-      const btnPlay = document.getElementById('statusBtnPlaying');
-      const btnNot = document.getElementById('statusBtnNotPlaying');
-      btnPlay.className = `py-2.5 px-3 rounded-xl text-sm font-semibold transition-all ${
+      const headerPill = document.getElementById('profileStatusPill');
+      headerPill.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${isPlaying ? 'status-pill-playing' : 'status-pill-not-playing'}`;
+      headerPill.textContent = isPlaying ? state.texts.statusPlayingLabel : state.texts.statusNotPlayingLabel;
+
+      const btnPlay = document.getElementById('btnStatusPlaying');
+      const btnNot = document.getElementById('btnStatusNotPlaying');
+      btnPlay.className = `py-2.5 px-3 rounded-xl text-[14px] font-semibold anim-transition ${
         isPlaying ? 'status-pill-playing ring-2 ring-green-500/30' : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--separator)]'
       }`;
-      btnNot.className = `py-2.5 px-3 rounded-xl text-sm font-semibold transition-all ${
+      btnNot.className = `py-2.5 px-3 rounded-xl text-[14px] font-semibold anim-transition ${
         !isPlaying ? 'status-pill-not-playing ring-2 ring-red-500/25' : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--separator)]'
       }`;
 
-      const nickInput = document.getElementById('inputNick');
-      if (document.activeElement !== nickInput) nickInput.value = state.profile.nick;
-      document.getElementById('nickCounter').textContent = `${countGraphemes(nickInput.value)} / 12`;
+      // Nick input sync
+      const nickEl = document.getElementById('inputNick');
+      if (document.activeElement !== nickEl) {
+        nickEl.value = state.profile.nick;
+      }
+      document.getElementById('nickCounter').textContent = `${countGraphemes(nickEl.value)}/12`;
 
-      renderMembersList();
-      attachHoldToEdit();
+      renderMap();
+      renderMembers();
+      updateHeaderTitle();
       checkWelcomeModal();
     }
 
-    document.getElementById('inputNick').addEventListener('input', (e) => {
-      const el = e.target;
-      const limited = limitGraphemes(el.value, 12);
-      if (el.value !== limited) el.value = limited;
-      document.getElementById('nickCounter').textContent = `${countGraphemes(el.value)} / 12`;
-    });
-
-    window.onload = function () {
-      switchTab('main');
-      renderAll();
-    };
+    // Boot
+    renderAll();
   </script>
 </body>
 </html>

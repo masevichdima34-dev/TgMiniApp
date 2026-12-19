@@ -16,6 +16,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <style>
+    /* =========================================================
+       CSS VARIABLES — iOS NATIVE LIGHT & DARK THEMES
+       ========================================================= */
     :root {
       --bg-primary: #F2F2F7;
       --bg-secondary: #FFFFFF;
@@ -33,7 +36,7 @@
       --orange: #FF9500;
       --orange-soft: rgba(255, 149, 0, 0.15);
       --glass-bg: rgba(242, 242, 247, 0.85);
-      --tabbar-bg: rgba(255, 255, 255, 0.90);
+      --tabbar-bg: rgba(255, 255, 255, 0.94);
       --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -57,7 +60,7 @@
       --orange: #FF9F0A;
       --orange-soft: rgba(255, 159, 10, 0.2);
       --glass-bg: rgba(0, 0, 0, 0.82);
-      --tabbar-bg: rgba(28, 28, 30, 0.92);
+      --tabbar-bg: rgba(28, 28, 30, 0.95);
       --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
     }
 
@@ -74,7 +77,9 @@
       user-select: none;
     }
 
-    input, textarea { user-select: text; }
+    input, textarea {
+      user-select: text;
+    }
 
     body {
       margin: 0;
@@ -86,6 +91,9 @@
       -webkit-font-smoothing: antialiased;
     }
 
+    /* =========================================================
+       LAYOUT, CARDS & SEPARATORS
+       ========================================================= */
     .ios-header {
       position: sticky;
       top: 0;
@@ -127,8 +135,11 @@
       background: var(--separator);
     }
 
-    .ios-row-btn:active { background: var(--bg-tertiary); }
+    .ios-row-btn:active {
+      background: var(--bg-tertiary);
+    }
 
+    /* Nested slide pages */
     .ios-page {
       position: fixed;
       inset: 0;
@@ -152,21 +163,32 @@
       pointer-events: auto;
     }
 
+    /* Bottom tab bar — ALWAYS pinned & visible */
     .ios-tabbar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 9999;
+      position: fixed !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      z-index: 999 !important;
+      display: block !important;
+      visibility: visible !important;
+      opacity: 1 !important;
       padding-top: 8px;
       padding-bottom: calc(var(--safe-bottom) + 8px);
       background: var(--tabbar-bg);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border-top: 0.5px solid var(--separator);
-      display: flex !important;
     }
 
+    .ios-tabbar-grid {
+      max-width: 36rem;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* Toggle Switch */
     .ios-switch {
       position: relative;
       width: 50px;
@@ -178,7 +200,9 @@
       flex-shrink: 0;
     }
 
-    .ios-switch.on { background: var(--green); }
+    .ios-switch.on {
+      background: var(--green);
+    }
 
     .ios-switch::after {
       content: '';
@@ -193,8 +217,11 @@
       transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
     }
 
-    .ios-switch.on::after { transform: translateX(20px); }
+    .ios-switch.on::after {
+      transform: translateX(20px);
+    }
 
+    /* Segmented Control */
     .ios-segmented {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -241,7 +268,10 @@
       transition: opacity 0.15s ease, transform 0.15s ease;
     }
 
-    #holdProgressWrap.active { opacity: 1; transform: scale(1); }
+    #holdProgressWrap.active {
+      opacity: 1;
+      transform: scale(1);
+    }
   </style>
 </head>
 <body>
@@ -258,7 +288,7 @@
     Режим редактирования: зажмите любой текст на 2.5 сек
   </div>
 
-  <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 z-[130] px-4 py-2.5 rounded-full bg-[#1C1C1E] text-white text-[13px] font-medium shadow-xl opacity-0 pointer-events-none transition-all duration-200 whitespace-nowrap">
+  <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 z-[1050] px-4 py-2.5 rounded-full bg-[#1C1C1E] text-white text-[13px] font-medium shadow-xl opacity-0 pointer-events-none transition-all duration-200 whitespace-nowrap">
     Сохранено
   </div>
 
@@ -382,14 +412,8 @@
           <div class="ios-row gap-3">
             <span class="text-[15px] font-medium" data-edit-key="statusFieldLabel">Статус</span>
             <div class="flex gap-2">
-              <button id="btnStatusPlaying" onclick="setMyPlayStatus('playing')"
-                class="px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all">
-                Играет
-              </button>
-              <button id="btnStatusNotPlaying" onclick="setMyPlayStatus('not_playing')"
-                class="px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all">
-                Не играет
-              </button>
+              <button id="btnStatusPlaying" onclick="setMyPlayStatus('playing')" class="px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all">Играет</button>
+              <button id="btnStatusNotPlaying" onclick="setMyPlayStatus('not_playing')" class="px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all">Не играет</button>
             </div>
           </div>
         </div>
@@ -408,7 +432,7 @@
               <div class="w-8 h-8 rounded-[9px] bg-[#5856D6] text-white flex items-center justify-center shrink-0 text-[16px]">👥</div>
               <div class="min-w-0">
                 <p class="text-[16px] font-medium truncate" data-edit-key="publicMembersTitle">Список участников</p>
-                <p id="publicMembersCountSub" class="text-[12px] text-[var(--text-secondary)] truncate">0 участников</p>
+                <p id="publicMembersCountSub" class="text-[12px] text-[var(--text-secondary)] truncate">0 активных</p>
               </div>
             </div>
             <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -447,19 +471,4 @@
         <div class="ios-group">
           <button onclick="openPage('page-admin')" class="ios-row ios-row-btn w-full text-left gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-8 h-8 rounded-[9px] bg-[#FF3B30] text-white flex items-center justify-center shrink-0 text-[16px]">🛡️</div>
-              <div class="min-w-0">
-                <p class="text-[16px] font-medium truncate" data-edit-key="specialMenuTitle">Спецменю</p>
-                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="specialMenuSub">Участники, баны, карта и тексты</p>
-              </div>
-            </div>
-            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-          </button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <nav class="ios-tabbar">
-    <div class="max-w-xl mx-auto grid grid-cols-3">
-      <button data-tab-btn="ma
+              <div class="w-8 h-8 rounded-[9px] bg-[#FF3B30] text-white flex items-center justify-center shrin

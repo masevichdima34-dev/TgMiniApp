@@ -764,6 +764,24 @@
   </div>
 
   <!-- =========================================================
+       BANNED BLOCK MODAL (LOCKED SCREEN FOR BANNED USERS)
+       ========================================================= -->
+  <div id="bannedModal" class="hidden fixed inset-0 z-[200] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-[20px] bg-[var(--bg-secondary)] p-6 text-center space-y-4 shadow-2xl border border-[var(--separator)]">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-[var(--red-soft)] text-[var(--red)] flex items-center justify-center text-3xl">🚫</div>
+      <div class="space-y-1.5">
+        <h2 class="text-[20px] font-bold">Вы были заблокированы</h2>
+        <p class="text-[14px] text-[var(--text-secondary)] leading-relaxed">
+          Доступ к мини-приложению ограничен администрацией. Если это ошибка, обратитесь к владельцу или администраторам.
+        </p>
+      </div>
+      <button onclick="checkBanStatusManual()" class="w-full py-3 rounded-[12px] bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-[15px] font-semibold active:opacity-85">
+        Проверить статус
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
        TEXT EDIT MODAL (2.5s HOLD-TO-EDIT)
        ========================================================= -->
   <div id="textEditModal" class="hidden fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1184,6 +1202,7 @@ async function saveProfileCountry() {
 
       const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
       const target = list.find(m => Number(m.tg_id ?? m.id) === numId);
+      if (target?.isOwner) return;
       const currentlyAdmin = target ? Boolean(target.isAdmin) : state.admins.includes(numId);
       const nextAdmin = !currentlyAdmin;
 
@@ -1242,7 +1261,7 @@ async function saveProfileCountry() {
         const { error } = await sb
           .from('members')
           .update({ banned: true, is_admin: false, updated_at: new Date().toISOString() })
-          .eq('tg_id', numId);
+          .or(`tg_id.eq.${numId},id.eq.${numId}`);
 
         if (error) {
           console.error('[banMember error]', error);
@@ -1277,7 +1296,7 @@ async function saveProfileCountry() {
         const { error } = await sb
           .from('members')
           .update({ banned: false, updated_at: new Date().toISOString() })
-          .eq('tg_id', numId);
+          .or(`tg_id.eq.${numId},id.eq.${numId}`);
 
         if (error) {
           console.error('[unbanMember error]', error);
@@ -1875,6 +1894,121 @@ async function saveProfileCountry() {
     return true;
   }
 
+  let remoteBannedIds = new Set();
+
+  function renderBannedModal() {
+    const modal = document.getElementById('bannedModal');
+    if (!modal) return;
+    const me = resolveMemberIdentity();
+    const myId = Number(me.tgId || currentUser?.id || 0);
+    const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
+    const myRow = list.find(m => Number(m.tg_id ?? m.id) === myId);
+    const isBanned = Boolean(myRow?.banned) || remoteBannedIds.has(myId);
+
+    if (isBanned && !isOwner(myId)) {
+      modal.classList.remove('hidden');
+      document.getElementById('welcomeModal')?.classList.add('hidden');
+    } else {
+      modal.classList.add('hidden');
+    }
+  }
+
+  async function syncBannedTable(tgId, isBanned, memberRow = null) {
+    const numId = Number(tgId);
+    if (!numId) return;
+    try {
+      if (isBanned) {
+        const { error } = await sb.from('banned').upsert({
+          tg_id: numId,
+          name: memberRow?.name || null,
+          username: memberRow?.username || null,
+          reason: 'Заблокирован в Спецменю',
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'tg_id' });
+        if (error && !/does not exist|schema cache/i.test(error.message || '')) {
+          console.warn('[banned upsert warning]', error.message);
+        }
+      } else {
+        const { error } = await sb.from('banned').delete().eq('tg_id', numId);
+        if (error && !/does not exist|schema cache/i.test(error.message || '')) {
+          console.warn('[banned delete warning]', error.message);
+        }
+      }
+    } catch (e) {
+      console.warn('[syncBannedTable exception]', e);
+    }
+  }
+
+  async function loadBannedTableIds() {
+    try {
+      const { data, error } = await sb.from('banned').select('tg_id');
+      if (error) return;
+      remoteBannedIds = new Set((data || []).map(r => Number(r.tg_id)).filter(Boolean));
+    } catch (e) {}
+  }
+
+  window.checkBanStatusManual = async function () {
+    await syncAll();
+    const me = resolveMemberIdentity();
+    const myId = Number(me.tgId || currentUser?.id || 0);
+    const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
+    const myRow = list.find(m => Number(m.tg_id ?? m.id) === myId);
+    const isBanned = Boolean(myRow?.banned) || remoteBannedIds.has(myId);
+    showToast(isBanned ? 'Вы всё ещё заблокированы' : 'Блокировка снята');
+  };
+
+  const _origBanMember = window.banMember;
+  window.banMember = async function (id) {
+    const numId = Number(id);
+    const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
+    const target = list.find(m => Number(m.tg_id ?? m.id) === numId);
+    remoteBannedIds.add(numId);
+    if (typeof _origBanMember === 'function') await _origBanMember(numId);
+    await syncBannedTable(numId, true, target);
+    await loadBannedTableIds();
+    renderBannedModal();
+  };
+
+  const _origUnbanMember = window.unbanMember;
+  window.unbanMember = async function (id) {
+    const numId = Number(id);
+    remoteBannedIds.delete(numId);
+    if (typeof _origUnbanMember === 'function') await _origUnbanMember(numId);
+    await syncBannedTable(numId, false);
+    await loadBannedTableIds();
+    renderBannedModal();
+  };
+
+  let hadMyMemberRow = false;
+
+  function resetLocalProfileForRemovedUser(reason = 'banned') {
+    const me = resolveMemberIdentity();
+    const myId = Number(me.tgId || currentUser?.id || 0);
+    if (!myId || isOwner(myId)) return;
+
+    state.acceptedWelcome = false;
+    state.profile.country = '';
+    state.profile.playStatus = 'playing';
+    state.admins = state.admins.filter(id => Number(id) !== myId);
+    if (reason === 'deleted') {
+      state.members = state.members.filter(m => Number(m.id) !== myId);
+    } else {
+      state.members = state.members.map(m =>
+        Number(m.id) === myId ? { ...m, banned: true, isAdmin: false, country: '' } : m
+      );
+    }
+    saveState();
+
+    const inputCountry = document.getElementById('inputCountry');
+    if (inputCountry) inputCountry.value = '';
+    const counter = document.getElementById('countryCounter');
+    if (counter) counter.textContent = '0/24';
+
+    if (typeof renderProfile === 'function') renderProfile();
+    if (typeof renderWelcomeModal === 'function') renderWelcomeModal();
+    if (typeof renderBannedModal === 'function') renderBannedModal();
+  }
+
   async function loadMembers() {
     if (isSyncingMembers) return;
     isSyncingMembers = true;
@@ -1899,13 +2033,23 @@ async function saveProfileCountry() {
       state.admins = [...new Set(dbAdmins)];
 
       const me = resolveMemberIdentity();
-      const myRow = normalized.find(m => Number(m.tg_id) === Number(me.tgId));
+      const myId = Number(me.tgId);
+      const myRow = normalized.find(m => Number(m.tg_id) === myId);
+
       if (myRow) {
-        if (document.activeElement !== document.getElementById('inputCountry')) {
-          state.profile.country = myRow.country || state.profile.country || '';
+        hadMyMemberRow = true;
+        if (myRow.banned && !isOwner(myId)) {
+          resetLocalProfileForRemovedUser('banned');
+        } else {
+          if (document.activeElement !== document.getElementById('inputCountry')) {
+            state.profile.country = myRow.country || state.profile.country || '';
+          }
+          state.profile.playStatus = myRow.playStatus === 'not_playing' ? 'not_playing' : 'playing';
+          saveState();
         }
-        state.profile.playStatus = myRow.playStatus === 'not_playing' ? 'not_playing' : 'playing';
-        saveState();
+      } else if (hadMyMemberRow && !isOwner(myId)) {
+        hadMyMemberRow = false;
+        resetLocalProfileForRemovedUser('deleted');
       }
 
       if (typeof renderMembers === 'function') {
@@ -1913,6 +2057,9 @@ async function saveProfileCountry() {
       }
       if (typeof renderProfile === 'function') {
         renderProfile();
+      }
+      if (typeof renderBannedModal === 'function') {
+        renderBannedModal();
       }
     } finally {
       isSyncingMembers = false;

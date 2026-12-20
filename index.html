@@ -1238,8 +1238,11 @@ async function saveProfileCountry() {
     }
 
     function renderMembers() {
-      const activeMembers = state.members.filter(m => !m.banned);
-      const bannedMembers = state.members.filter(m => m.banned);
+      const sourceMembers = Array.isArray(window.remoteMembers)
+        ? window.remoteMembers
+        : state.members;
+      const activeMembers = sourceMembers.filter(m => !m.banned);
+      const bannedMembers = sourceMembers.filter(m => m.banned);
 
       const pubSub = document.getElementById('publicMembersCountSub');
       if (pubSub) pubSub.textContent = `${activeMembers.length} активных`;
@@ -1368,12 +1371,15 @@ async function saveProfileCountry() {
       const img = document.getElementById('mapImageEl');
       const empty = document.getElementById('mapEmptyState');
       if (!img || !empty) return;
-      if (state.mapDataUrl) {
-        img.src = state.mapDataUrl;
+      const activeSrc = remoteMapUrl || state.mapDataUrl || '';
+      if (activeSrc) {
+        if (!img.src || img.classList.contains('hidden')) {
+          img.src = activeSrc;
+        }
         img.classList.remove('hidden');
         empty.classList.add('hidden');
       } else {
-        img.src = '';
+        img.removeAttribute('src');
         img.classList.add('hidden');
         empty.classList.remove('hidden');
       }
@@ -1610,99 +1616,353 @@ async function saveProfileCountry() {
   </script>
   <script>
   const sb = window.supabase.createClient(
-  'https://cbophzwiduwxvaenzkkr.supabase.co',
-  'sb_publishable_6zTylB25uT9uGCgbzXlezA_yM2PenlB'
-);
+    'https://cbophzwiduwxvaenzkkr.supabase.co',
+    'sb_publishable_6zTylB25uT9uGCgbzXlezA_yM2PenlB'
+  );
 
-async function syncAll() {
-  const { data: mapRow } = await sb
-    .from('app_state')
-    .select('value')
-    .eq('key', 'map_state')
-    .maybeSingle();
+  let remoteMapUrl = '';
+  let remoteMapVersion = '';
+  let isSyncingMembers = false;
+  let isSavingMember = false;
 
-  const url = mapRow?.value?.image_url || mapRow?.value || '';
-  const img = document.getElementById('mapImageEl');
-  if (img && url) {
-    const sep = String(url).includes('?') ? '&' : '?';
-    img.src = `${url}${sep}v=${mapRow?.value?.updated_at || Date.now()}`;
-    img.classList.remove('hidden');
+  function setSyncStatus(message, isError = false) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = message;
+    el.style.backgroundColor = isError ? '#FF3B30' : '#1C1C1E';
+    el.classList.remove('opacity-0', 'pointer-events-none');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.add('opacity-0', 'pointer-events-none');
+      el.style.backgroundColor = '';
+    }, isError ? 3600 : 1900);
   }
 
-  await loadMembers();
-  
-}
+  function resolveMemberIdentity() {
+    const u = window.Telegram?.WebApp?.initDataUnsafe?.user;
+    if (u && u.id) {
+      const tgId = Number(u.id);
+      const username = u.username ? String(u.username).trim() : null;
+      const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+      return {
+        tgId,
+        username,
+        displayName: username ? `@${username}` : (fullName || `Игрок ${tgId}`),
+        fullName: fullName || (username ? `@${username}` : `Игрок ${tgId}`),
+        photoUrl: u.photo_url || ''
+      };
+    }
 
-sb.channel('rp-sync')
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, syncAll)
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, loadMembers)
-  .subscribe();
+    const demoId = Number(localStorage.getItem('demo_tg_id') || 0);
+    if (demoId > 0) {
+      return {
+        tgId: demoId,
+        username: null,
+        displayName: `Игрок ${demoId}`,
+        fullName: `Игрок ${demoId}`,
+        photoUrl: ''
+      };
+    }
+
+    return {
+      tgId: Number(currentUser?.id || 100000001),
+      username: null,
+      displayName: currentUser?.name || 'Гость',
+      fullName: currentUser?.name || 'Гость',
+      photoUrl: currentUser?.photoUrl || ''
+    };
+  }
+
+  function normalizeMemberRow(row) {
+    const tgId = Number(row.tg_id ?? row.id ?? 0);
+    const rawStatus = row.play_status ?? row.status ?? row.playStatus ?? 'playing';
+    const playStatus = rawStatus === 'not_playing' ? 'not_playing' : 'playing';
+    const username = row.username ? String(row.username).replace(/^@/, '') : '';
+    const name = row.name || (username ? `@${username}` : (tgId ? `Игрок ${tgId}` : 'Игрок'));
+
+    return {
+      id: row.id ?? (tgId ? String(tgId) : ''),
+      tg_id: tgId,
+      name,
+      username: row.username || null,
+      photoUrl: row.photo_url || row.photoUrl || '',
+      country: row.country || '',
+      playStatus,
+      status: playStatus,
+      banned: Boolean(row.banned),
+      isOwner: Boolean(row.is_owner),
+      isAdmin: Boolean(row.is_admin),
+      updatedAt: row.updated_at || ''
+    };
+  }
+
+  function applyRemoteMapState(rawValue) {
+    const img = document.getElementById('mapImageEl');
+    const empty = document.getElementById('mapEmptyState');
+    if (!img || !empty) return;
+
+    let url = '';
+    let version = '';
+
+    if (rawValue && typeof rawValue === 'object') {
+      url = rawValue.image_url || rawValue.url || rawValue.imageUrl || '';
+      version = rawValue.updated_at || rawValue.version || '';
+    } else if (typeof rawValue === 'string') {
+      url = rawValue.trim();
+    }
+
+    if (!url) {
+      remoteMapUrl = '';
+      remoteMapVersion = '';
+      if (state.mapDataUrl) {
+        img.src = state.mapDataUrl;
+        img.classList.remove('hidden');
+        empty.classList.add('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        empty.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const ver = version || String(Date.now());
+    const isDataUrl = url.startsWith('data:');
+    const sep = url.includes('?') ? '&' : '?';
+    const finalSrc = isDataUrl ? url : `${url}${sep}v=${encodeURIComponent(ver)}`;
+
+    if (remoteMapUrl === url && remoteMapVersion === ver && !img.classList.contains('hidden')) {
+      return;
+    }
+
+    remoteMapUrl = url;
+    remoteMapVersion = ver;
+
+    img.onerror = () => {
+      img.classList.add('hidden');
+      empty.classList.remove('hidden');
+    };
+    img.onload = () => {
+      img.classList.remove('hidden');
+      empty.classList.add('hidden');
+    };
+    img.src = finalSrc;
+  }
+
+  async function syncMapFromSupabase() {
+    try {
+      const { data: mapRow, error } = await sb
+        .from('app_state')
+        .select('value')
+        .eq('key', 'map_state')
+        .maybeSingle();
+
+      if (error) {
+        console.warn('[map sync error]', error.message);
+        renderMap();
+        return;
+      }
+
+      applyRemoteMapState(mapRow?.value ?? null);
+    } catch (err) {
+      console.warn('[map sync exception]', err);
+      renderMap();
+    }
+  }
+
+  async function publishMapStateToSupabase(imageUrl) {
+    const payload = {
+      key: 'map_state',
+      value: imageUrl
+        ? { image_url: imageUrl, updated_at: new Date().toISOString() }
+        : { image_url: '', updated_at: new Date().toISOString() }
+    };
+
+    const { error } = await sb
+      .from('app_state')
+      .upsert(payload, { onConflict: 'key' });
+
+    if (error) {
+      console.error('[map upsert error]', error);
+      setSyncStatus(`Карта локально, но БД: ${error.message}`, true);
+      return false;
+    }
+    return true;
+  }
+
   async function loadMembers() {
-  const { data: members, error } = await sb
-    .from('members')
-    .select('*')
-    .order('id', { ascending: true });
+    if (isSyncingMembers) return;
+    isSyncingMembers = true;
+    try {
+      const { data, error } = await sb
+        .from('members')
+        .select('*')
+        .order('updated_at', { ascending: false, nullsFirst: false });
 
-  if (error) {
-    console.error(error);
-    return;
-  }
+      if (error) {
+        console.error('[loadMembers error]', error);
+        setSyncStatus(`Ошибка загрузки участников: ${error.message}`, true);
+        return;
+      }
 
-  window.remoteMembers = (members || []).map((row) => ({
-    ...row,
-    playStatus: row.play_status ?? row.playStatus ?? 'offline',
-    banned: Boolean(row.banned),
-  }));
+      const normalized = (data || []).map(normalizeMemberRow);
+      window.remoteMembers = normalized;
 
-  const html = window.remoteMembers
-    .map((m) => `<div class="ios-row"><span>${m.name || m.username || 'Игрок'}</span><span>${m.country || 'Без страны'}</span><span>${m.status || ''}</span></div>`)
-    .join('');
+      const dbAdmins = normalized
+        .filter(m => m.isAdmin && m.tg_id)
+        .map(m => Number(m.tg_id));
+      if (dbAdmins.length > 0) {
+        state.admins = [...new Set([...state.admins.map(Number), ...dbAdmins])];
+      }
 
-  ['shared-members-list', 'public-members-list'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = html;
-  });
+      const me = resolveMemberIdentity();
+      const myRow = normalized.find(m => Number(m.tg_id) === Number(me.tgId));
+      if (myRow) {
+        if (document.activeElement !== document.getElementById('inputCountry')) {
+          state.profile.country = myRow.country || state.profile.country || '';
+        }
+        state.profile.playStatus = myRow.playStatus === 'not_playing' ? 'not_playing' : 'playing';
+        saveState();
+      }
 
-  if (typeof renderMembers === 'function') {
-    renderMembers();
-  }
-}
-
+      if (typeof renderMembers === 'function') {
+        renderMembers();
+      }
+      if (typeof renderProfile === 'function') {
+        renderProfile();
+      }
+    } finally {
+      isSyncingMembers = false;
+    }
   }
 
   async function saveCurrentMember() {
-  const u = window.Telegram?.WebApp?.initDataUnsafe?.user;
-  const tgId = u?.id ?? Number(localStorage.getItem('demo_tg_id') || 0);
-  if (!tgId) return;
+    if (isSavingMember) return;
+    isSavingMember = true;
 
-  const countryInput = document.getElementById('inputCountry')?.value?.trim();
-  const country = countryInput || state?.profile?.country || '';
-  const playStatus = state?.profile?.playStatus || 'playing';
+    try {
+      const me = resolveMemberIdentity();
+      if (!me.tgId) return;
 
-  const { error } = await sb.from('members').upsert(
-    {
-      tg_id: tgId,
-      username: u?.username || null,
-      name: [u?.first_name, u?.last_name].filter(Boolean).join(' ') || `Игрок ${tgId}`,
-      country,
-      play_status: playStatus,
-      status: playStatus,
-      updated_at: new Date().toISOString()
-    },
-    { onConflict: 'tg_id' }
-  );
+      const countryEl = document.getElementById('inputCountry');
+      const rawCountry = countryEl && countryEl.value.trim() !== ''
+        ? countryEl.value.trim()
+        : (state?.profile?.country || '');
+      const country = limitGraphemes(rawCountry, 24);
+      const playStatus = state?.profile?.playStatus === 'not_playing' ? 'not_playing' : 'playing';
 
-  if (error) return alert(error.message);
-  if (typeof loadMembers === 'function') await loadMembers();
-  } 
+      let existingId = null;
+      let existingPhotoUrl = me.photoUrl || null;
+      let existingBanned = false;
+
+      const { data: existingRow, error: lookupError } = await sb
+        .from('members')
+        .select('id, photo_url, banned')
+        .eq('tg_id', me.tgId)
+        .maybeSingle();
+
+      if (!lookupError && existingRow) {
+        existingId = existingRow.id;
+        existingPhotoUrl = existingRow.photo_url || existingPhotoUrl;
+        existingBanned = Boolean(existingRow.banned);
+      }
+
+      const recordId = existingId || (crypto?.randomUUID ? crypto.randomUUID() : `${me.tgId}-${Date.now()}`);
+      const payload = {
+        id: String(recordId),
+        tg_id: me.tgId,
+        username: me.username,
+        name: me.fullName,
+        photo_url: existingPhotoUrl,
+        country,
+        play_status: playStatus,
+        status: playStatus,
+        banned: existingBanned,
+        is_owner: Number(me.tgId) === OWNER_ID,
+        is_admin: Number(me.tgId) === OWNER_ID || state.admins.includes(Number(me.tgId)),
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await sb
+        .from('members')
+        .upsert(payload, { onConflict: 'tg_id' });
+
+      if (error) {
+        console.error('[saveCurrentMember upsert error]', error);
+        setSyncStatus(`Ошибка сохранения в БД: ${error.message}`, true);
+        return;
+      }
+
+      await loadMembers();
+    } finally {
+      isSavingMember = false;
+    }
+  }
+
+  const _origRemoveMap = window.removeMap;
+  window.removeMap = async function () {
+    if (typeof _origRemoveMap === 'function') {
+      _origRemoveMap();
+    }
+    remoteMapUrl = '';
+    remoteMapVersion = '';
+    await publishMapStateToSupabase('');
+  };
+
+  const _mapInput = document.getElementById('mapFileInput');
+  if (_mapInput) {
+    _mapInput.addEventListener('change', (e) => {
+      if (!isAdmin()) return;
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result || '');
+        if (!dataUrl) return;
+        state.mapDataUrl = dataUrl;
+        saveState();
+        applyRemoteMapState({ image_url: dataUrl, updated_at: new Date().toISOString() });
+        await publishMapStateToSupabase(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }, { capture: true });
+  }
+
+  async function syncAll() {
+    await Promise.all([syncMapFromSupabase(), loadMembers()]);
+  }
+
+  try {
+    sb.channel('rp-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, () => {
+        syncMapFromSupabase();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => {
+        loadMembers();
+      })
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('[realtime status]', status);
+        }
+      });
+  } catch (e) {
+    console.warn('[realtime init error]', e);
+  }
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('button, [role="button"]');
-    if (el && /подтверждаю вход/i.test(el.textContent || '')) saveCurrentMember();
+    if (el && /подтвер(дить|ждаю) вход/i.test(el.textContent || '')) {
+      saveCurrentMember();
+    }
   });
-    
-syncAll();
-    loadMembers();
+
+  setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      syncAll();
+    }
+  }, 20000);
+
+  syncAll();
   </script>
 </body>
 </html>

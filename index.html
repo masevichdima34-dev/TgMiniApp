@@ -1177,62 +1177,149 @@ async function saveProfileCountry() {
   hapticImpact('light');
       }
 
-    function toggleAdminRole(id) {
+    async function toggleAdminRole(id) {
       if (!isAdmin()) return;
       const numId = Number(id);
-      if (isOwner(numId)) return; // Owner is permanently protected
+      if (!numId || isOwner(numId)) return;
 
-      const idx = state.admins.indexOf(numId);
-      if (idx >= 0) {
-        state.admins.splice(idx, 1);
-        showToast('Права админа сняты');
-      } else {
-        state.admins.push(numId);
-        showToast('Выданы права админа');
+      const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
+      const target = list.find(m => Number(m.tg_id ?? m.id) === numId);
+      const currentlyAdmin = target ? Boolean(target.isAdmin) : state.admins.includes(numId);
+      const nextAdmin = !currentlyAdmin;
+
+      state.admins = nextAdmin
+        ? [...new Set([...state.admins.map(Number), numId])]
+        : state.admins.filter(aId => Number(aId) !== numId);
+
+      if (Array.isArray(window.remoteMembers)) {
+        window.remoteMembers = window.remoteMembers.map(m =>
+          Number(m.tg_id ?? m.id) === numId ? { ...m, isAdmin: nextAdmin } : m
+        );
       }
+      state.members = state.members.map(m =>
+        Number(m.id) === numId ? { ...m, isAdmin: nextAdmin } : m
+      );
       saveState();
       renderAll();
+
+      if (typeof sb !== 'undefined') {
+        const { error } = await sb
+          .from('members')
+          .update({ is_admin: nextAdmin, updated_at: new Date().toISOString() })
+          .or(`tg_id.eq.${numId},id.eq.${numId}`);
+
+        if (error) {
+          console.error('[toggleAdminRole error]', error);
+          setSyncStatus(`Ошибка БД: ${error.message}`, true);
+          await loadMembers();
+          return;
+        }
+        await loadMembers();
+      }
+
+      showToast(nextAdmin ? 'Выданы права админа' : 'Права админа сняты');
       hapticImpact('medium');
     }
 
-    function banMember(id) {
+    async function banMember(id) {
       if (!isAdmin()) return;
       const numId = Number(id);
-      if (isOwner(numId)) return; // Owner cannot be banned
+      if (!numId || isOwner(numId)) return;
 
-      const member = state.members.find(m => Number(m.id) === numId);
-      if (!member) return;
-      member.banned = true;
-      // Remove admin rights automatically when banning
       state.admins = state.admins.filter(aId => Number(aId) !== numId);
+      state.members = state.members.map(m =>
+        Number(m.id) === numId ? { ...m, banned: true, isAdmin: false } : m
+      );
+      if (Array.isArray(window.remoteMembers)) {
+        window.remoteMembers = window.remoteMembers.map(m =>
+          Number(m.tg_id ?? m.id) === numId ? { ...m, banned: true, isAdmin: false } : m
+        );
+      }
       saveState();
       renderAll();
+
+      if (typeof sb !== 'undefined') {
+        const { error } = await sb
+          .from('members')
+          .update({ banned: true, is_admin: false, updated_at: new Date().toISOString() })
+          .eq('tg_id', numId);
+
+        if (error) {
+          console.error('[banMember error]', error);
+          setSyncStatus(`Ошибка бана в БД: ${error.message}`, true);
+          await loadMembers();
+          return;
+        }
+        await loadMembers();
+      }
+
       showToast('Участник забанен');
       hapticImpact('medium');
     }
 
-    function unbanMember(id) {
+    async function unbanMember(id) {
       if (!isAdmin()) return;
       const numId = Number(id);
-      const member = state.members.find(m => Number(m.id) === numId);
-      if (!member) return;
-      member.banned = false;
+      if (!numId) return;
+
+      state.members = state.members.map(m =>
+        Number(m.id) === numId ? { ...m, banned: false } : m
+      );
+      if (Array.isArray(window.remoteMembers)) {
+        window.remoteMembers = window.remoteMembers.map(m =>
+          Number(m.tg_id ?? m.id) === numId ? { ...m, banned: false } : m
+        );
+      }
       saveState();
       renderAll();
+
+      if (typeof sb !== 'undefined') {
+        const { error } = await sb
+          .from('members')
+          .update({ banned: false, updated_at: new Date().toISOString() })
+          .eq('tg_id', numId);
+
+        if (error) {
+          console.error('[unbanMember error]', error);
+          setSyncStatus(`Ошибка разбана в БД: ${error.message}`, true);
+          await loadMembers();
+          return;
+        }
+        await loadMembers();
+      }
+
       showToast('Участник разбанен');
       hapticImpact('light');
     }
 
-    function deleteMember(id) {
+    async function deleteMember(id) {
       if (!isAdmin()) return;
       const numId = Number(id);
-      if (isOwner(numId)) return; // Owner cannot be deleted
+      if (!numId || isOwner(numId)) return;
 
       state.members = state.members.filter(m => Number(m.id) !== numId);
-      // Remove admin rights automatically when deleting
       state.admins = state.admins.filter(aId => Number(aId) !== numId);
+      if (Array.isArray(window.remoteMembers)) {
+        window.remoteMembers = window.remoteMembers.filter(m => Number(m.tg_id ?? m.id) !== numId);
+      }
       saveState();
       renderAll();
+
+      if (typeof sb !== 'undefined') {
+        const { error } = await sb
+          .from('members')
+          .delete()
+          .or(`tg_id.eq.${numId},id.eq.${numId}`);
+
+        if (error) {
+          console.error('[deleteMember error]', error);
+          setSyncStatus(`Ошибка удаления из БД: ${error.message}`, true);
+          await loadMembers();
+          return;
+        }
+        await loadMembers();
+      }
+
       showToast('Участник удалён');
       hapticImpact('medium');
     }
@@ -1287,8 +1374,9 @@ async function saveProfileCountry() {
           adminContainer.innerHTML = `<div class="p-6 text-center text-[13px] text-[var(--text-secondary)]">Список пуст</div>`;
         } else {
           adminContainer.innerHTML = activeMembers.map(m => {
-            const rowIsOwner = isOwner(m.id);
-            const rowIsAdmin = state.admins.includes(Number(m.id));
+            const memberId = Number(m.tg_id ?? m.id);
+            const rowIsOwner = isOwner(memberId) || Boolean(m.isOwner);
+            const rowIsAdmin = Boolean(m.isAdmin) || state.admins.includes(memberId);
             const countryText = m.country ? escapeHtml(m.country) : 'Страна не указана';
 
             let roleBadge = '';
@@ -1302,15 +1390,15 @@ async function saveProfileCountry() {
               ? `<span class="text-[11px] font-medium text-[var(--text-muted)] shrink-0">Защищён</span>`
               : `
                 <div class="flex flex-wrap gap-1.5 justify-end pt-2 w-full">
-                  <button onclick="toggleAdminRole(${Number(m.id)})"
+                  <button onclick="toggleAdminRole(${memberId})"
                     class="px-2.5 py-1.5 rounded-[8px] text-[12px] font-semibold ${rowIsAdmin ? 'bg-[var(--orange-soft)] text-[var(--orange)]' : 'bg-[var(--accent-soft)] text-[var(--accent)]'} active:opacity-80">
                     ${rowIsAdmin ? 'Снять админа' : 'Сделать админом'}
                   </button>
-                  <button onclick="banMember(${Number(m.id)})"
+                  <button onclick="banMember(${memberId})"
                     class="px-2.5 py-1.5 rounded-[8px] text-[12px] font-semibold bg-[var(--red-soft)] text-[var(--red)] active:opacity-80">
                     Забанить
                   </button>
-                  <button onclick="deleteMember(${Number(m.id)})"
+                  <button onclick="deleteMember(${memberId})"
                     class="px-2.5 py-1.5 rounded-[8px] text-[12px] font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)] active:opacity-80">
                     Удалить
                   </button>
@@ -1354,7 +1442,7 @@ async function saveProfileCountry() {
                   <p class="text-[12px] text-[var(--text-secondary)] truncate">ID ${Number(m.id)}</p>
                 </div>
               </div>
-              <button onclick="unbanMember(${Number(m.id)})"
+              <button onclick="unbanMember(${Number(m.tg_id ?? m.id)})"
                 class="px-3 py-1.5 rounded-[8px] text-[12px] font-semibold bg-[var(--green-soft)] text-[var(--green)] shrink-0 active:opacity-80">
                 Разбанить
               </button>
@@ -1371,15 +1459,12 @@ async function saveProfileCountry() {
       const img = document.getElementById('mapImageEl');
       const empty = document.getElementById('mapEmptyState');
       if (!img || !empty) return;
-      const activeSrc = remoteMapUrl || state.mapDataUrl || '';
-      if (activeSrc) {
-        if (!img.src || img.classList.contains('hidden')) {
-          img.src = activeSrc;
-        }
+      if (state.mapDataUrl) {
+        img.src = state.mapDataUrl;
         img.classList.remove('hidden');
         empty.classList.add('hidden');
       } else {
-        img.removeAttribute('src');
+        img.src = '';
         img.classList.add('hidden');
         empty.classList.remove('hidden');
       }
@@ -1690,8 +1775,8 @@ async function saveProfileCountry() {
       playStatus,
       status: playStatus,
       banned: Boolean(row.banned),
-      isOwner: Boolean(row.is_owner),
-      isAdmin: Boolean(row.is_admin),
+      isOwner: Boolean(row.is_owner) || tgId === OWNER_ID,
+      isAdmin: Boolean(row.is_admin) || tgId === OWNER_ID,
       updatedAt: row.updated_at || ''
     };
   }
@@ -1811,9 +1896,7 @@ async function saveProfileCountry() {
       const dbAdmins = normalized
         .filter(m => m.isAdmin && m.tg_id)
         .map(m => Number(m.tg_id));
-      if (dbAdmins.length > 0) {
-        state.admins = [...new Set([...state.admins.map(Number), ...dbAdmins])];
-      }
+      state.admins = [...new Set(dbAdmins)];
 
       const me = resolveMemberIdentity();
       const myRow = normalized.find(m => Number(m.tg_id) === Number(me.tgId));
@@ -1854,10 +1937,11 @@ async function saveProfileCountry() {
       let existingId = null;
       let existingPhotoUrl = me.photoUrl || null;
       let existingBanned = false;
+      let existingIsAdmin = Number(me.tgId) === OWNER_ID || state.admins.includes(Number(me.tgId));
 
       const { data: existingRow, error: lookupError } = await sb
         .from('members')
-        .select('id, photo_url, banned')
+        .select('id, photo_url, banned, is_admin')
         .eq('tg_id', me.tgId)
         .maybeSingle();
 
@@ -1865,6 +1949,7 @@ async function saveProfileCountry() {
         existingId = existingRow.id;
         existingPhotoUrl = existingRow.photo_url || existingPhotoUrl;
         existingBanned = Boolean(existingRow.banned);
+        existingIsAdmin = Boolean(existingRow.is_admin) || Number(me.tgId) === OWNER_ID;
       }
 
       const recordId = existingId || (crypto?.randomUUID ? crypto.randomUUID() : `${me.tgId}-${Date.now()}`);
@@ -1879,7 +1964,7 @@ async function saveProfileCountry() {
         status: playStatus,
         banned: existingBanned,
         is_owner: Number(me.tgId) === OWNER_ID,
-        is_admin: Number(me.tgId) === OWNER_ID || state.admins.includes(Number(me.tgId)),
+        is_admin: existingIsAdmin,
         updated_at: new Date().toISOString()
       };
 

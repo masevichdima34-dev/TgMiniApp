@@ -1,0 +1,2261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>RP Mini App</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================================
+       CSS VARIABLES — iOS NATIVE LIGHT & DARK THEMES
+       ========================================================= */
+    :root {
+      --bg-primary: #F2F2F7;
+      --bg-secondary: #FFFFFF;
+      --bg-tertiary: #E5E5EA;
+      --text-primary: #000000;
+      --text-secondary: #6C6C70;
+      --text-muted: #8E8E93;
+      --separator: rgba(60, 60, 67, 0.14);
+      --accent: #007AFF;
+      --accent-soft: rgba(0, 122, 255, 0.12);
+      --green: #34C759;
+      --green-soft: rgba(52, 199, 89, 0.16);
+      --red: #FF3B30;
+      --red-soft: rgba(255, 59, 48, 0.14);
+      --orange: #FF9500;
+      --orange-soft: rgba(255, 149, 0, 0.15);
+      --glass-bg: rgba(242, 242, 247, 0.85);
+      --tabbar-bg: rgba(255, 255, 255, 0.90);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --anim-speed: 0.28s;
+    }
+
+    html.theme-dark {
+      --bg-primary: #000000;
+      --bg-secondary: #1C1C1E;
+      --bg-tertiary: #2C2C2E;
+      --text-primary: #FFFFFF;
+      --text-secondary: #98989D;
+      --text-muted: #636366;
+      --separator: rgba(84, 84, 88, 0.45);
+      --accent: #0A84FF;
+      --accent-soft: rgba(10, 132, 255, 0.2);
+      --green: #30D158;
+      --green-soft: rgba(48, 209, 88, 0.2);
+      --red: #FF453A;
+      --red-soft: rgba(255, 69, 58, 0.2);
+      --orange: #FF9F0A;
+      --orange-soft: rgba(255, 159, 10, 0.2);
+      --glass-bg: rgba(0, 0, 0, 0.82);
+      --tabbar-bg: rgba(28, 28, 30, 0.92);
+      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    html.no-animations *,
+    html.no-animations *::before,
+    html.no-animations *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================================
+       LAYOUT, CARDS & SEPARATORS
+       ========================================================= */
+    .ios-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding-top: calc(var(--safe-top) + 12px);
+      padding-bottom: 12px;
+      padding-left: 16px;
+      padding-right: 16px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 0.5px solid var(--separator);
+    }
+
+    .ios-group {
+      background: var(--bg-secondary);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    .ios-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      position: relative;
+      background: var(--bg-secondary);
+      transition: background-color 0.15s ease;
+    }
+
+    .ios-row + .ios-row::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 16px;
+      right: 0;
+      height: 0.5px;
+      background: var(--separator);
+    }
+
+    .ios-row-btn:active {
+      background: var(--bg-tertiary);
+    }
+
+    /* Nested slide pages */
+    .ios-page {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: var(--bg-primary);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: calc(var(--safe-bottom) + 96px);
+      transition: transform var(--anim-speed) cubic-bezier(0.32, 0.72, 0, 1), opacity var(--anim-speed) ease;
+    }
+
+    .ios-page.hidden-right {
+      transform: translateX(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .ios-page.visible {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Bottom tab bar */
+    .ios-tabbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 35;
+      padding-top: 8px;
+      padding-bottom: calc(var(--safe-bottom) + 8px);
+      background: var(--tabbar-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 0.5px solid var(--separator);
+    }
+
+    /* Toggle Switch */
+    .ios-switch {
+      position: relative;
+      width: 50px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--bg-tertiary);
+      transition: background-color 0.22s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .ios-switch.on {
+      background: var(--green);
+    }
+
+    .ios-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .ios-switch.on::after {
+      transform: translateX(20px);
+    }
+
+    /* Segmented Control */
+    .ios-segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-tertiary);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .ios-seg-btn {
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .ios-seg-btn.active {
+      background: var(--bg-secondary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Status Pills */
+    .status-pill-playing {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .status-pill-not-playing {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    /* Role Badges */
+    .badge-owner {
+      background: var(--orange-soft);
+      color: var(--orange);
+    }
+
+    .badge-admin {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Hold-to-edit highlight */
+    body.edit-mode-active [data-edit-key] {
+      outline: 1.5px dashed rgba(0, 122, 255, 0.45);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    /* Hold progress ring */
+    #holdProgressWrap {
+      position: fixed;
+      top: calc(var(--safe-top) + 12px);
+      right: 14px;
+      z-index: 120;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    #holdProgressWrap.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+  </style>
+</head>
+<body>
+  <!-- =========================================================
+       HOLD-TO-EDIT CIRCULAR PROGRESS INDICATOR (2.5s)
+       ========================================================= -->
+  <div id="holdProgressWrap" class="flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-[var(--bg-secondary)] shadow-lg border border-[var(--separator)]">
+    <svg width="24" height="24" viewBox="0 0 28 28" class="-rotate-90">
+      <circle cx="14" cy="14" r="11" stroke="var(--bg-tertiary)" stroke-width="3" fill="none"></circle>
+      <circle id="holdProgressCircle" cx="14" cy="14" r="11" stroke="var(--accent)" stroke-width="3" fill="none"
+        stroke-linecap="round" stroke-dasharray="69.115" stroke-dashoffset="69.115"></circle>
+    </svg>
+    <span class="text-[11px] font-semibold text-[var(--text-primary)] pr-1">Правка...</span>
+  </div>
+
+  <!-- =========================================================
+       EDIT MODE FLOATING BANNER
+       ========================================================= -->
+  <div id="editModeBanner" class="hidden fixed top-0 left-0 right-0 z-50 px-4 py-2 text-center text-[12px] font-semibold text-white bg-[#007AFF] shadow-md" style="padding-top: calc(var(--safe-top) + 6px);">
+    Режим редактирования: зажмите любой текст на 2.5 сек
+  </div>
+
+  <!-- =========================================================
+       TOAST NOTIFICATION
+       ========================================================= -->
+  <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 z-[130] px-4 py-2.5 rounded-full bg-[#1C1C1E] text-white text-[13px] font-medium shadow-xl opacity-0 pointer-events-none transition-all duration-200 whitespace-nowrap">
+    Сохранено
+  </div>
+
+  <!-- =========================================================
+       MAIN HEADER
+       ========================================================= -->
+  <header class="ios-header flex items-center justify-between">
+    <h1 id="mainHeaderTitle" class="text-[28px] font-bold tracking-tight leading-tight" data-edit-key="tabMainHeader">Основное</h1>
+    <div id="headerRoleBadge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-full badge-owner">Владелец</div>
+  </header>
+
+  <!-- =========================================================
+       ROOT TABS CONTAINER
+       ========================================================= -->
+  <main class="px-4 pt-3 pb-28 space-y-5 max-w-xl mx-auto">
+
+    <!-- ===================== TAB 1: ОСНОВНОЕ ===================== -->
+    <section id="tab-main" class="space-y-5">
+      <div>
+        <p class="px-4 mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]" data-edit-key="mainSectionLabel">
+          Разделы игры
+        </p>
+        <div class="ios-group">
+          <button onclick="openPage('page-rules')" class="ios-row ios-row-btn w-full text-left gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-[9px] bg-[#007AFF] text-white flex items-center justify-center shrink-0 text-[16px]">📜</div>
+              <div class="min-w-0">
+                <p class="text-[16px] font-medium truncate" data-edit-key="navRulesTitle">Правила</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="navRulesSub">Основные правила и запреты</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+
+          <button onclick="openPage('page-examples')" class="ios-row ios-row-btn w-full text-left gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-[9px] bg-[#34C759] text-white flex items-center justify-center shrink-0 text-[16px]">✨</div>
+              <div class="min-w-0">
+                <p class="text-[16px] font-medium truncate" data-edit-key="navExamplesTitle">Примеры оформления</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="navExamplesSub">Как красиво оформлять посты</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+
+          <button onclick="openPage('page-reg')" class="ios-row ios-row-btn w-full text-left gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-[9px] bg-[#FF9500] text-white flex items-center justify-center shrink-0 text-[16px]">📝</div>
+              <div class="min-w-0">
+                <p class="text-[16px] font-medium truncate" data-edit-key="navRegTitle">Пример регистрации</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="navRegSub">Шаблон анкеты государства</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+
+          <button onclick="openPage('page-season')" class="ios-row ios-row-btn w-full text-left gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-[9px] bg-[#AF52DE] text-white flex items-center justify-center shrink-0 text-[16px]">🌍</div>
+              <div class="min-w-0">
+                <p class="text-[16px] font-medium truncate" data-edit-key="navSeasonTitle">О сезоне</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="navSeasonSub">Лор, эпоха и ключевые события</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+        <p class="px-4 mt-1.5 text-[12px] text-[var(--text-secondary)]" data-edit-key="mainFooterHint">
+          Ознакомьтесь с разделами перед началом игры.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2: КАРТА ===================== -->
+    <section id="tab-map" class="hidden space-y-4">
+      <div class="ios-group p-3">
+        <div id="mapPreviewContainer" class="w-full rounded-[10px] overflow-hidden bg-[var(--bg-tertiary)] min-h-[240px] flex items-center justify-center">
+          <div id="mapEmptyState" class="text-center p-6">
+            <div class="text-4xl mb-2">🗺️</div>
+            <p class="text-[15px] font-semibold" data-edit-key="mapEmptyTitle">Карта ещё не загружена</p>
+            <p class="text-[12px] text-[var(--text-secondary)] mt-1" data-edit-key="mapEmptySub">Администратор может загрузить карту в Спецменю</p>
+          </div>
+          <img id="mapImageEl" src="" alt="Игровая карта" class="hidden w-full h-auto object-contain rounded-[10px]" />
+        </div>
+      </div>
+      <p class="px-4 text-[12px] text-[var(--text-secondary)]" data-edit-key="mapFooterNote">
+        Актуальная карта мира для текущего сезона.
+      </p>
+    </section>
+
+    <!-- ===================== TAB 3: ПРОФИЛЬ ===================== -->
+    <section id="tab-profile" class="hidden space-y-5">
+      <!-- User Identity Card (Locked TG Nickname + Avatar) -->
+      <div class="ios-group">
+        <div class="ios-row gap-3.5 py-3.5">
+          <div class="flex items-center gap-3.5 min-w-0 flex-1">
+            <div id="profileAvatarBox"></div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <p id="profileTgName" class="text-[17px] font-semibold truncate">Игрок</p>
+                <span id="profileRoleBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0"></span>
+              </div>
+              <p id="profileTgId" class="text-[12px] text-[var(--text-secondary)] truncate">ID: 0</p>
+            </div>
+          </div>
+          <span id="profileStatusPill" class="text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 status-pill-playing">Играет</span>
+        </div>
+      </div>
+
+      <!-- Editable Country & Play Status -->
+      <div>
+        <p class="px-4 mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]" data-edit-key="profileGameLabel">
+          Игровые данные
+        </p>
+        <div class="ios-group">
+          <div class="p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputCountry" class="text-[13px] font-medium text-[var(--text-secondary)]" data-edit-key="countryFieldLabel">Страна</label>
+              <span id="countryCounter" class="text-[11px] text-[var(--text-muted)]">0/24</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="inputCountry" type="text" placeholder="Введите название страны"
+                class="flex-1 min-w-0 px-3 py-2 rounded-[10px] bg-[var(--bg-primary)] text-[15px] text-[var(--text-primary)] outline-none border border-transparent focus:border-[var(--accent)]" />
+              <button onclick="saveProfileCountry()" class="px-4 py-2 rounded-[10px] bg-[var(--accent)] text-white text-[14px] font-semibold shrink-0 active:opacity-80">
+                Сохранить
+              </button>
+            </div>
+          </div>
+
+          <div class="ios-row gap-3">
+            <span class="text-[15px] font-medium" data-edit-key="statusFieldLabel">Статус</span>
+            <div class="flex gap-2">
+              <button id="btnStatusPlaying" onclick="setMyPlayStatus('playing')"
+                class="px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all">
+                Играет
+              </button>
+              <button id="btnStatusNotPlaying" onclick="setMyPlayStatus('not_playing')"
+                class="px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all">
+                Не играет
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="px-4 mt-1.5 text-[12px] text-[var(--text-secondary)]" data-edit-key="countryLockedHint">
+          Никнейм и аватарка подтягиваются из Telegram автоматически.
+        </p>
+      </div>
+
+      <!-- Public Participants List Link -->
+      <div>
+        <p class="px-4 mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]" data-edit-key="communityLabel">
+          Сообщество
+        </p>
+        <div class="ios-group">
+          <button onclick="openPage('page-public-members')" class="ios-row ios-row-btn w-full text-left gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-[9px] bg-[#5856D6] text-white flex items-center justify-center shrink-0 text-[16px]">👥</div>
+              <div class="min-w-0">
+                <p class="text-[16px] font-medium truncate" data-edit-key="publicMembersTitle">Список участников</p>
+                <p id="publicMembersCountSub" class="text-[12px] text-[var(--text-secondary)] truncate">0 участников</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Appearance & Animations Settings -->
+      <div>
+        <p class="px-4 mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]" data-edit-key="settingsLabel">
+          Оформление
+        </p>
+        <div class="ios-group">
+          <div class="p-3.5 space-y-2">
+            <p class="text-[15px] font-medium" data-edit-key="themeSettingTitle">Тема оформления</p>
+            <div class="ios-segmented">
+              <button data-theme-opt="telegram" onclick="setThemeMode('telegram')" class="ios-seg-btn">Как в TG</button>
+              <button data-theme-opt="light" onclick="setThemeMode('light')" class="ios-seg-btn">Светлая</button>
+              <button data-theme-opt="dark" onclick="setThemeMode('dark')" class="ios-seg-btn">Тёмная</button>
+            </div>
+          </div>
+
+          <div class="ios-row">
+            <div>
+              <p class="text-[15px] font-medium" data-edit-key="animSettingTitle">Анимации</p>
+              <p class="text-[12px] text-[var(--text-secondary)]" data-edit-key="animSettingSub">Плавные переходы экранов</p>
+            </div>
+            <button id="toggleAnimations" onclick="toggleAnimations()" class="ios-switch on" aria-label="Анимации"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Special Menu (VISIBLE ONLY TO OWNER & ADMINS) -->
+      <div id="specialMenuSection" class="hidden">
+        <p class="px-4 mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]" data-edit-key="adminSectionLabel">
+          Управление
+        </p>
+        <div class="ios-group">
+          <button onclick="openPage('page-admin')" class="ios-row ios-row-btn w-full text-left gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-[9px] bg-[#FF3B30] text-white flex items-center justify-center shrink-0 text-[16px]">🛡️</div>
+              <div class="min-w-0">
+                <p class="text-[16px] font-medium truncate" data-edit-key="specialMenuTitle">Спецменю</p>
+                <p class="text-[12px] text-[var(--text-secondary)] truncate" data-edit-key="specialMenuSub">Участники, баны, карта и тексты</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       BOTTOM TAB BAR
+       ========================================================= -->
+  <nav class="ios-tabbar">
+    <div class="max-w-xl mx-auto grid grid-cols-3">
+      <button data-tab-btn="main" onclick="switchTab('main')" class="flex flex-col items-center gap-0.5 py-1 text-[var(--accent)]">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span class="text-[11px] font-medium" data-edit-key="tabMainLabel">Основное</span>
+      </button>
+      <button data-tab-btn="map" onclick="switchTab('map')" class="flex flex-col items-center gap-0.5 py-1 text-[var(--text-secondary)]">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+        <span class="text-[11px] font-medium" data-edit-key="tabMapLabel">Карта</span>
+      </button>
+      <button data-tab-btn="profile" onclick="switchTab('profile')" class="flex flex-col items-center gap-0.5 py-1 text-[var(--text-secondary)]">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        <span class="text-[11px] font-medium" data-edit-key="tabProfileLabel">Профиль</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- =========================================================
+       NESTED CONTENT PAGES (ОСНОВНОЕ)
+       ========================================================= -->
+  <div id="page-rules" class="ios-page hidden-right">
+    <div class="ios-header flex items-center gap-3">
+      <button onclick="goBack()" class="flex items-center gap-1 text-[var(--accent)] text-[16px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </button>
+      <h2 class="text-[17px] font-semibold truncate" data-edit-key="rulesPageHeader">Правила</h2>
+    </div>
+    <div class="px-4 pt-4 max-w-xl mx-auto">
+      <div class="ios-group p-4 space-y-2">
+        <h3 class="text-[16px] font-semibold" data-edit-key="rulesCardTitle">Основные правила проекта</h3>
+        <p class="text-[14px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-line" data-edit-key="rulesBody">1. Уважайте других участников.
+2. Соблюдайте реализм и логику действий.
+3. Оформляйте посты понятно и аккуратно.
+4. Запрещён спам, флуд и обход решений администрации.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="page-examples" class="ios-page hidden-right">
+    <div class="ios-header flex items-center gap-3">
+      <button onclick="goBack()" class="flex items-center gap-1 text-[var(--accent)] text-[16px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </button>
+      <h2 class="text-[17px] font-semibold truncate" data-edit-key="examplesPageHeader">Примеры оформления</h2>
+    </div>
+    <div class="px-4 pt-4 max-w-xl mx-auto">
+      <div class="ios-group p-4 space-y-2">
+        <h3 class="text-[16px] font-semibold" data-edit-key="examplesCardTitle">Шаблон игрового поста</h3>
+        <p class="text-[14px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-line" data-edit-key="examplesBody">Страна: [Название]
+Действие: [Подробное описание]
+Итог: [Краткий результат]</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="page-reg" class="ios-page hidden-right">
+    <div class="ios-header flex items-center gap-3">
+      <button onclick="goBack()" class="flex items-center gap-1 text-[var(--accent)] text-[16px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </button>
+      <h2 class="text-[17px] font-semibold truncate" data-edit-key="regPageHeader">Пример регистрации</h2>
+    </div>
+    <div class="px-4 pt-4 max-w-xl mx-auto">
+      <div class="ios-group p-4 space-y-2">
+        <h3 class="text-[16px] font-semibold" data-edit-key="regCardTitle">Анкета государства</h3>
+        <p class="text-[14px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-line" data-edit-key="regBody">1. Название страны:
+2. Форма правления:
+3. Столица:
+4. Краткое описание:</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="page-season" class="ios-page hidden-right">
+    <div class="ios-header flex items-center gap-3">
+      <button onclick="goBack()" class="flex items-center gap-1 text-[var(--accent)] text-[16px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </button>
+      <h2 class="text-[17px] font-semibold truncate" data-edit-key="seasonPageHeader">О сезоне</h2>
+    </div>
+    <div class="px-4 pt-4 max-w-xl mx-auto">
+      <div class="ios-group p-4 space-y-2">
+        <h3 class="text-[16px] font-semibold" data-edit-key="seasonCardTitle">Текущий сезон</h3>
+        <p class="text-[14px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-line" data-edit-key="seasonBody">Здесь администрация может описать лор, стартовую дату, особенности экономики и дипломатии текущего сезона.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PUBLIC PARTICIPANTS LIST (READ-ONLY)
+       ========================================================= -->
+  <div id="page-public-members" class="ios-page hidden-right">
+    <div class="ios-header flex items-center gap-3">
+      <button onclick="goBack()" class="flex items-center gap-1 text-[var(--accent)] text-[16px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </button>
+      <h2 class="text-[17px] font-semibold truncate" data-edit-key="publicMembersPageHeader">Список участников</h2>
+    </div>
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-2">
+      <div id="publicMembersContainer" class="ios-group"></div>
+      <p class="px-4 text-[12px] text-[var(--text-secondary)]" data-edit-key="publicMembersHint">
+        Отображаются активные участники, их страна и статус игры.
+      </p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       ADMIN SPECIAL MENU (OWNER & ADMINS ONLY)
+       ========================================================= -->
+  <div id="page-admin" class="ios-page hidden-right">
+    <div class="ios-header flex items-center gap-3">
+      <button onclick="goBack()" class="flex items-center gap-1 text-[var(--accent)] text-[16px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </button>
+      <h2 class="text-[17px] font-semibold truncate" data-edit-key="adminPageHeader">Спецменю</h2>
+    </div>
+
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-5">
+      <!-- Management Links -->
+      <div>
+        <p class="px-4 mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Участники</p>
+        <div class="ios-group">
+          <button onclick="openPage('page-admin-members')" class="ios-row ios-row-btn w-full text-left gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-[9px] bg-[#007AFF] text-white flex items-center justify-center shrink-0 text-[16px]">🛠️</div>
+              <div class="min-w-0">
+                <p class="text-[16px] font-medium truncate">Управление участниками</p>
+                <p id="adminActiveCountSub" class="text-[12px] text-[var(--text-secondary)] truncate">0 активных</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+
+          <button onclick="openPage('page-admin-banned')" class="ios-row ios-row-btn w-full text-left gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-[9px] bg-[#FF3B30] text-white flex items-center justify-center shrink-0 text-[16px]">🚫</div>
+              <div class="min-w-0">
+                <p class="text-[16px] font-medium truncate">Список забаненных</p>
+                <p id="adminBannedCountSub" class="text-[12px] text-[var(--text-secondary)] truncate">0 в бане</p>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Map Upload -->
+      <div>
+        <p class="px-4 mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Игровая карта</p>
+        <div class="ios-group p-3.5 space-y-2.5">
+          <div class="flex gap-2">
+            <label class="flex-1 text-center py-2.5 rounded-[10px] bg-[var(--accent)] text-white text-[14px] font-semibold cursor-pointer active:opacity-80">
+              Загрузить карту
+              <input id="mapFileInput" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button onclick="removeMap()" class="px-4 py-2.5 rounded-[10px] bg-[var(--red-soft)] text-[var(--red)] text-[14px] font-semibold active:opacity-80">
+              Удалить
+            </button>
+          </div>
+          <p class="text-[12px] text-[var(--text-secondary)]">Поддерживаются изображения PNG/JPG/WebP. Сохраняется локально в этом браузере.</p>
+        </div>
+      </div>
+
+      <!-- Universal Hold-to-Edit Toggle -->
+      <div>
+        <p class="px-4 mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Редактор интерфейса</p>
+        <div class="ios-group">
+          <div class="ios-row">
+            <div>
+              <p class="text-[15px] font-medium">Редактирование текстов</p>
+              <p class="text-[12px] text-[var(--text-secondary)]">Зажатие любого текста на 2.5 сек</p>
+            </div>
+            <button id="toggleEditMode" onclick="toggleEditMode()" class="ios-switch" aria-label="Редактирование текстов"></button>
+          </div>
+          <button onclick="resetWelcomeConsent()" class="ios-row ios-row-btn w-full text-left">
+            <span class="text-[15px] font-medium text-[var(--accent)]">Сбросить окно приветствия (тест)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       ADMIN MEMBERS MANAGEMENT (ADMIN TOGGLE / BAN / DELETE)
+       ========================================================= -->
+  <div id="page-admin-members" class="ios-page hidden-right">
+    <div class="ios-header flex items-center gap-3">
+      <button onclick="goBack()" class="flex items-center gap-1 text-[var(--accent)] text-[16px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </button>
+      <h2 class="text-[17px] font-semibold truncate">Управление участниками</h2>
+    </div>
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-2">
+      <div id="adminMembersContainer" class="ios-group"></div>
+      <p class="px-4 text-[12px] text-[var(--text-secondary)]">
+        Владелец защищён от снятия прав, бана и удаления. При бане или удалении права админа снимаются автоматически.
+      </p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       ADMIN BANNED LIST
+       ========================================================= -->
+  <div id="page-admin-banned" class="ios-page hidden-right">
+    <div class="ios-header flex items-center gap-3">
+      <button onclick="goBack()" class="flex items-center gap-1 text-[var(--accent)] text-[16px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </button>
+      <h2 class="text-[17px] font-semibold truncate">Список забаненных</h2>
+    </div>
+    <div class="px-4 pt-4 max-w-xl mx-auto space-y-2">
+      <div id="adminBannedContainer" class="ios-group"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       WELCOME / CONSENT MODAL (FIRST LAUNCH)
+       ========================================================= -->
+  <div id="welcomeModal" class="hidden fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-[20px] bg-[var(--bg-secondary)] p-6 text-center space-y-4 shadow-2xl border border-[var(--separator)]">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-3xl">👋</div>
+      <div class="space-y-1.5">
+        <h2 class="text-[20px] font-bold" data-edit-key="welcomeTitle">Добро пожаловать!</h2>
+        <p class="text-[14px] text-[var(--text-secondary)] leading-relaxed" data-edit-key="welcomeDesc">
+          Подтвердите вход, чтобы ваш профиль отображался в списке участников игры.
+        </p>
+      </div>
+      <button onclick="confirmWelcomeEntry()" class="w-full py-3 rounded-[12px] bg-[var(--accent)] text-white text-[16px] font-semibold active:opacity-85">
+        Подтвердить вход
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       BANNED BLOCK MODAL (LOCKED SCREEN FOR BANNED USERS)
+       ========================================================= -->
+  <div id="bannedModal" class="hidden fixed inset-0 z-[200] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-[20px] bg-[var(--bg-secondary)] p-6 text-center space-y-4 shadow-2xl border border-[var(--separator)]">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-[var(--red-soft)] text-[var(--red)] flex items-center justify-center text-3xl">🚫</div>
+      <div class="space-y-1.5">
+        <h2 class="text-[20px] font-bold">Вы были заблокированы</h2>
+        <p class="text-[14px] text-[var(--text-secondary)] leading-relaxed">
+          Доступ к мини-приложению ограничен администрацией. Если это ошибка, обратитесь к владельцу или администраторам.
+        </p>
+      </div>
+      <button onclick="checkBanStatusManual()" class="w-full py-3 rounded-[12px] bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-[15px] font-semibold active:opacity-85">
+        Проверить статус
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       TEXT EDIT MODAL (2.5s HOLD-TO-EDIT)
+       ========================================================= -->
+  <div id="textEditModal" class="hidden fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-[18px] bg-[var(--bg-secondary)] p-5 space-y-3 shadow-2xl border border-[var(--separator)]">
+      <h3 class="text-[17px] font-semibold">Редактирование текста</h3>
+      <textarea id="textEditInput" rows="4" class="w-full p-3 rounded-[10px] bg-[var(--bg-primary)] text-[14px] text-[var(--text-primary)] outline-none border border-[var(--separator)] focus:border-[var(--accent)]"></textarea>
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeTextEditModal()" class="px-4 py-2 rounded-[10px] bg-[var(--bg-tertiary)] text-[14px] font-semibold">Отмена</button>
+        <button onclick="saveEditedText()" class="px-4 py-2 rounded-[10px] bg-[var(--accent)] text-white text-[14px] font-semibold">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. CONSTANTS, IDENTITY & SECURITY
+    // =========================================================
+    const OWNER_ID = 7715562766;
+    const STORAGE_KEY = 'rp_mini_app_state_v4';
+    const HOLD_DURATION_MS = 2500;
+    const RING_CIRCUMFERENCE = 69.115;
+
+    const tg = window.Telegram?.WebApp || null;
+    if (tg) {
+      try {
+        tg.ready();
+        tg.expand();
+      } catch (e) {}
+    }
+
+    function getCurrentTelegramUser() {
+      const u = tg?.initDataUnsafe?.user;
+      if (u && u.id) {
+        const username = u.username ? `@${u.username}` : '';
+        const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+        return {
+          id: Number(u.id),
+          name: username || fullName || `User ${u.id}`,
+          photoUrl: u.photo_url || ''
+        };
+      }
+      // Safe non-admin fallback outside Telegram
+      return {
+        id: 100000001,
+        name: 'Гость',
+        photoUrl: ''
+      };
+    }
+
+    const currentUser = getCurrentTelegramUser();
+
+    const DEFAULT_TEXTS = {
+      tabMainHeader: 'Основное',
+      tabMapHeader: 'Карта',
+      tabProfileHeader: 'Профиль',
+      mainSectionLabel: 'Разделы игры',
+      navRulesTitle: 'Правила',
+      navRulesSub: 'Основные правила и запреты',
+      navExamplesTitle: 'Примеры оформления',
+      navExamplesSub: 'Как красиво оформлять посты',
+      navRegTitle: 'Пример регистрации',
+      navRegSub: 'Шаблон анкеты государства',
+      navSeasonTitle: 'О сезоне',
+      navSeasonSub: 'Лор, эпоха и ключевые события',
+      mainFooterHint: 'Ознакомьтесь с разделами перед началом игры.',
+      mapEmptyTitle: 'Карта ещё не загружена',
+      mapEmptySub: 'Администратор может загрузить карту в Спецменю',
+      mapFooterNote: 'Актуальная карта мира для текущего сезона.',
+      profileGameLabel: 'Игровые данные',
+      countryFieldLabel: 'Страна',
+      statusFieldLabel: 'Статус',
+      countryLockedHint: 'Никнейм и аватарка подтягиваются из Telegram автоматически.',
+      communityLabel: 'Сообщество',
+      publicMembersTitle: 'Список участников',
+      publicMembersPageHeader: 'Список участников',
+      publicMembersHint: 'Отображаются активные участники, их страна и статус игры.',
+      settingsLabel: 'Оформление',
+      themeSettingTitle: 'Тема оформления',
+      animSettingTitle: 'Анимации',
+      animSettingSub: 'Плавные переходы экранов',
+      adminSectionLabel: 'Управление',
+      specialMenuTitle: 'Спецменю',
+      specialMenuSub: 'Участники, баны, карта и тексты',
+      adminPageHeader: 'Спецменю',
+      tabMainLabel: 'Основное',
+      tabMapLabel: 'Карта',
+      tabProfileLabel: 'Профиль',
+      rulesPageHeader: 'Правила',
+      rulesCardTitle: 'Основные правила проекта',
+      rulesBody: '1. Уважайте других участников.\n2. Соблюдайте реализм и логику действий.\n3. Оформляйте посты понятно и аккуратно.\n4. Запрещён спам, флуд и обход решений администрации.',
+      examplesPageHeader: 'Примеры оформления',
+      examplesCardTitle: 'Шаблон игрового поста',
+      examplesBody: 'Страна: [Название]\nДействие: [Подробное описание]\nИтог: [Краткий результат]',
+      regPageHeader: 'Пример регистрации',
+      regCardTitle: 'Анкета государства',
+      regBody: '1. Название страны:\n2. Форма правления:\n3. Столица:\n4. Краткое описание:',
+      seasonPageHeader: 'О сезоне',
+      seasonCardTitle: 'Текущий сезон',
+      seasonBody: 'Здесь администрация может описать лор, стартовую дату, особенности экономики и дипломатии текущего сезона.',
+      welcomeTitle: 'Добро пожаловать!',
+      welcomeDesc: 'Подтвердите вход, чтобы ваш профиль отображался в списке участников игры.'
+    };
+
+    function createInitialState() {
+      return {
+        demoCleared: true,
+        acceptedWelcome: false,
+        themeMode: 'telegram',
+        animations: true,
+        editMode: false,
+        mapDataUrl: '',
+        admins: [],
+        members: [],
+        profile: {
+          country: '',
+          playStatus: 'playing'
+        },
+        texts: { ...DEFAULT_TEXTS }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createInitialState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...createInitialState(),
+          ...parsed,
+          demoCleared: true,
+          admins: Array.isArray(parsed.admins) ? [...new Set(parsed.admins.map(Number))] : [],
+          members: Array.isArray(parsed.members) ? parsed.members : [],
+          profile: {
+            country: parsed.profile?.country || '',
+            playStatus: parsed.profile?.playStatus === 'not_playing' ? 'not_playing' : 'playing'
+          },
+          texts: { ...DEFAULT_TEXTS, ...(parsed.texts || {}) }
+        };
+      } catch (e) {
+        return createInitialState();
+      }
+    }
+
+    let state = loadState();
+    let currentTab = 'main';
+    let pageStack = [];
+    let editingKey = null;
+    let toastTimer = null;
+
+    function isOwner(id = currentUser.id) {
+      return Number(id) === OWNER_ID;
+    }
+
+    function isAdmin(id = currentUser.id) {
+      const numId = Number(id);
+      return numId === OWNER_ID || state.admins.includes(numId);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Не удалось сохранить (память заполнена)');
+      }
+    }
+
+    function hapticImpact(type = 'light') {
+      try {
+        tg?.HapticFeedback?.impactOccurred?.(type);
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'pointer-events-none');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'pointer-events-none');
+      }, 1900);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function countGraphemes(str) {
+      return Array.from(str || '').length;
+    }
+
+    function limitGraphemes(str, max) {
+      return Array.from(str || '').slice(0, max).join('');
+    }
+
+    function buildAvatarHtml(name, photoUrl, sizeClass = 'w-11 h-11') {
+      const initial = (name || '?').replace(/^@/, '').charAt(0).toUpperCase() || '?';
+      if (photoUrl) {
+        return `<img src="${escapeHtml(photoUrl)}" alt="" class="${sizeClass} rounded-full object-cover shrink-0 bg-[var(--bg-tertiary)]" onerror="this.outerHTML='<div class=\\'${sizeClass} rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-bold flex items-center justify-center shrink-0\\'>${escapeHtml(initial)}</div>'" />`;
+      }
+      return `<div class="${sizeClass} rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-bold flex items-center justify-center shrink-0">${escapeHtml(initial)}</div>`;
+    }
+
+    // =========================================================
+    // 2. THEME & ANIMATIONS
+    // =========================================================
+    function applyTheme() {
+      let dark = false;
+      if (state.themeMode === 'dark') {
+        dark = true;
+      } else if (state.themeMode === 'light') {
+        dark = false;
+      } else {
+        dark = tg?.colorScheme === 'dark' ||
+          (!tg?.colorScheme && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+      }
+      document.documentElement.classList.toggle('theme-dark', dark);
+      document.querySelectorAll('[data-theme-opt]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.themeOpt === state.themeMode);
+      });
+    }
+
+    function setThemeMode(mode) {
+      state.themeMode = ['telegram', 'light', 'dark'].includes(mode) ? mode : 'telegram';
+      saveState();
+      applyTheme();
+      hapticImpact('light');
+    }
+
+    function applyAnimations() {
+      document.documentElement.classList.toggle('no-animations', !state.animations);
+      const sw = document.getElementById('toggleAnimations');
+      if (sw) sw.classList.toggle('on', !!state.animations);
+    }
+
+    function toggleAnimations() {
+      state.animations = !state.animations;
+      saveState();
+      applyAnimations();
+      hapticImpact('light');
+    }
+
+    if (tg?.onEvent) {
+      try {
+        tg.onEvent('themeChanged', applyTheme);
+      } catch (e) {}
+    }
+
+    // =========================================================
+    // 3. NAVIGATION (TABS & NESTED PAGES)
+    // =========================================================
+    function syncTelegramBackButton() {
+      try {
+        if (!tg?.BackButton) return;
+        if (pageStack.length > 0) tg.BackButton.show();
+        else tg.BackButton.hide();
+      } catch (e) {}
+    }
+
+    if (tg?.BackButton?.onClick) {
+      try {
+        tg.BackButton.onClick(() => {
+          if (pageStack.length > 0) goBack();
+        });
+      } catch (e) {}
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      pageStack.forEach(id => {
+        const p = document.getElementById(id);
+        if (p) {
+          p.classList.remove('visible');
+          p.classList.add('hidden-right');
+        }
+      });
+      pageStack = [];
+
+      ['main', 'map', 'profile'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+      });
+
+      document.querySelectorAll('[data-tab-btn]').forEach(btn => {
+        const active = btn.dataset.tabBtn === tab;
+        btn.classList.toggle('text-[var(--accent)]', active);
+        btn.classList.toggle('text-[var(--text-secondary)]', !active);
+      });
+
+      updateHeaderTitle();
+      syncTelegramBackButton();
+      hapticImpact('light');
+    }
+
+    function updateHeaderTitle() {
+      const titleEl = document.getElementById('mainHeaderTitle');
+      if (!titleEl) return;
+      if (currentTab === 'main') {
+        titleEl.dataset.editKey = 'tabMainHeader';
+        titleEl.textContent = state.texts.tabMainHeader;
+      } else if (currentTab === 'map') {
+        titleEl.dataset.editKey = 'tabMapHeader';
+        titleEl.textContent = state.texts.tabMapHeader;
+      } else {
+        titleEl.dataset.editKey = 'tabProfileHeader';
+        titleEl.textContent = state.texts.tabProfileHeader;
+      }
+    }
+
+    function openPage(pageId) {
+      if ((pageId === 'page-admin' || pageId === 'page-admin-members' || pageId === 'page-admin-banned') && !isAdmin()) {
+        return;
+      }
+      const el = document.getElementById(pageId);
+      if (!el) return;
+      el.classList.remove('hidden-right');
+      el.classList.add('visible');
+      pageStack.push(pageId);
+      syncTelegramBackButton();
+      hapticImpact('light');
+    }
+
+    function goBack() {
+      const pageId = pageStack.pop();
+      if (!pageId) return;
+      const el = document.getElementById(pageId);
+      if (el) {
+        el.classList.remove('visible');
+        el.classList.add('hidden-right');
+      }
+      syncTelegramBackButton();
+      hapticImpact('light');
+    }
+
+    // =========================================================
+    // 4. MEMBERS, WELCOME, ADMINS, BANS & PROFILE
+    // =========================================================
+    function upsertMeInMembers() {
+      const idx = state.members.findIndex(m => Number(m.id) === currentUser.id);
+      const record = {
+        id: currentUser.id,
+        name: currentUser.name,
+        photoUrl: currentUser.photoUrl,
+        country: state.profile.country || '',
+        playStatus: state.profile.playStatus || 'playing',
+        banned: idx >= 0 ? !!state.members[idx].banned : false
+      };
+      if (idx >= 0) state.members[idx] = record;
+      else state.members.push(record);
+    }
+
+    async function confirmWelcomeEntry() {
+  state.acceptedWelcome = true;
+  upsertMeInMembers();
+  saveState();
+
+  if (typeof saveCurrentMember === 'function') {
+    await saveCurrentMember();
+  }
+
+  document.getElementById('welcomeModal')?.classList.add('hidden');
+  renderAll();
+  showToast('Вход подтверждён');
+  hapticImpact('medium');
+    }
+    
+    function resetWelcomeConsent() {
+      if (!isAdmin()) return;
+      state.acceptedWelcome = false;
+      saveState();
+      renderWelcomeModal();
+    }
+
+    function renderWelcomeModal() {
+  const modal = document.getElementById('welcomeModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', !!state.acceptedWelcome);
+}
+
+async function saveProfileCountry() {
+  const input = document.getElementById('inputCountry');
+  if (!input) return;
+  const cleaned = limitGraphemes(input.value.trim(), 24);
+  state.profile.country = cleaned;
+  input.value = cleaned;
+  const counter = document.getElementById('countryCounter');
+  if (counter) counter.textContent = `${countGraphemes(cleaned)}/24`;
+  upsertMeInMembers();
+  saveState();
+  if (typeof saveCurrentMember === 'function') {
+    await saveCurrentMember();
+  }
+  renderMembers();
+  showToast('Страна сохранена');
+  hapticImpact('light');
+}
+  
+      async function setMyPlayStatus(status) {
+  state.profile.playStatus = status === 'not_playing' ? 'not_playing' : 'playing';
+  upsertMeInMembers();
+  saveState();
+  if (typeof saveCurrentMember === 'function') {
+    await saveCurrentMember();
+  }
+  renderAll();
+  hapticImpact('light');
+      }
+
+    async function toggleAdminRole(id) {
+      if (!isAdmin()) return;
+      const numId = Number(id);
+      if (!numId || isOwner(numId)) return;
+
+      const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
+      const target = list.find(m => Number(m.tg_id ?? m.id) === numId);
+      if (target?.isOwner) return;
+      const currentlyAdmin = target ? Boolean(target.isAdmin) : state.admins.includes(numId);
+      const nextAdmin = !currentlyAdmin;
+
+      state.admins = nextAdmin
+        ? [...new Set([...state.admins.map(Number), numId])]
+        : state.admins.filter(aId => Number(aId) !== numId);
+
+      if (Array.isArray(window.remoteMembers)) {
+        window.remoteMembers = window.remoteMembers.map(m =>
+          Number(m.tg_id ?? m.id) === numId ? { ...m, isAdmin: nextAdmin } : m
+        );
+      }
+      state.members = state.members.map(m =>
+        Number(m.id) === numId ? { ...m, isAdmin: nextAdmin } : m
+      );
+      saveState();
+      renderAll();
+
+      if (typeof sb !== 'undefined') {
+        const { error } = await sb
+          .from('members')
+          .update({ is_admin: nextAdmin, updated_at: new Date().toISOString() })
+          .or(`tg_id.eq.${numId},id.eq.${numId}`);
+
+        if (error) {
+          console.error('[toggleAdminRole error]', error);
+          setSyncStatus(`Ошибка БД: ${error.message}`, true);
+          await loadMembers();
+          return;
+        }
+        await loadMembers();
+      }
+
+      showToast(nextAdmin ? 'Выданы права админа' : 'Права админа сняты');
+      hapticImpact('medium');
+    }
+
+    async function banMember(id) {
+      if (!isAdmin()) return;
+      const numId = Number(id);
+      if (!numId || isOwner(numId)) return;
+
+      state.admins = state.admins.filter(aId => Number(aId) !== numId);
+      state.members = state.members.map(m =>
+        Number(m.id) === numId ? { ...m, banned: true, isAdmin: false } : m
+      );
+      if (Array.isArray(window.remoteMembers)) {
+        window.remoteMembers = window.remoteMembers.map(m =>
+          Number(m.tg_id ?? m.id) === numId ? { ...m, banned: true, isAdmin: false } : m
+        );
+      }
+      saveState();
+      renderAll();
+
+      if (typeof sb !== 'undefined') {
+        const { error } = await sb
+          .from('members')
+          .update({ banned: true, is_admin: false, updated_at: new Date().toISOString() })
+          .or(`tg_id.eq.${numId},id.eq.${numId}`);
+
+        if (error) {
+          console.error('[banMember error]', error);
+          setSyncStatus(`Ошибка бана в БД: ${error.message}`, true);
+          await loadMembers();
+          return;
+        }
+        await loadMembers();
+      }
+
+      showToast('Участник забанен');
+      hapticImpact('medium');
+    }
+
+    async function unbanMember(id) {
+      if (!isAdmin()) return;
+      const numId = Number(id);
+      if (!numId) return;
+
+      state.members = state.members.map(m =>
+        Number(m.id) === numId ? { ...m, banned: false } : m
+      );
+      if (Array.isArray(window.remoteMembers)) {
+        window.remoteMembers = window.remoteMembers.map(m =>
+          Number(m.tg_id ?? m.id) === numId ? { ...m, banned: false } : m
+        );
+      }
+      saveState();
+      renderAll();
+
+      if (typeof sb !== 'undefined') {
+        const { error } = await sb
+          .from('members')
+          .update({ banned: false, updated_at: new Date().toISOString() })
+          .or(`tg_id.eq.${numId},id.eq.${numId}`);
+
+        if (error) {
+          console.error('[unbanMember error]', error);
+          setSyncStatus(`Ошибка разбана в БД: ${error.message}`, true);
+          await loadMembers();
+          return;
+        }
+        await loadMembers();
+      }
+
+      showToast('Участник разбанен');
+      hapticImpact('light');
+    }
+
+    async function deleteMember(id) {
+      if (!isAdmin()) return;
+      const numId = Number(id);
+      if (!numId || isOwner(numId)) return;
+
+      state.members = state.members.filter(m => Number(m.id) !== numId);
+      state.admins = state.admins.filter(aId => Number(aId) !== numId);
+      if (Array.isArray(window.remoteMembers)) {
+        window.remoteMembers = window.remoteMembers.filter(m => Number(m.tg_id ?? m.id) !== numId);
+      }
+      saveState();
+      renderAll();
+
+      if (typeof sb !== 'undefined') {
+        const { error } = await sb
+          .from('members')
+          .delete()
+          .or(`tg_id.eq.${numId},id.eq.${numId}`);
+
+        if (error) {
+          console.error('[deleteMember error]', error);
+          setSyncStatus(`Ошибка удаления из БД: ${error.message}`, true);
+          await loadMembers();
+          return;
+        }
+        await loadMembers();
+      }
+
+      showToast('Участник удалён');
+      hapticImpact('medium');
+    }
+
+    function renderMembers() {
+      const sourceMembers = Array.isArray(window.remoteMembers)
+        ? window.remoteMembers
+        : state.members;
+      const activeMembers = sourceMembers.filter(m => !m.banned);
+      const bannedMembers = sourceMembers.filter(m => m.banned);
+
+      const pubSub = document.getElementById('publicMembersCountSub');
+      if (pubSub) pubSub.textContent = `${activeMembers.length} активных`;
+
+      const admSub = document.getElementById('adminActiveCountSub');
+      if (admSub) admSub.textContent = `${activeMembers.length} активных`;
+
+      const banSub = document.getElementById('adminBannedCountSub');
+      if (banSub) banSub.textContent = `${bannedMembers.length} в бане`;
+
+      // 1. Public Read-Only List
+      const publicContainer = document.getElementById('publicMembersContainer');
+      if (publicContainer) {
+        if (!activeMembers.length) {
+          publicContainer.innerHTML = `<div class="p-6 text-center text-[13px] text-[var(--text-secondary)]">Пока нет участников</div>`;
+        } else {
+          publicContainer.innerHTML = activeMembers.map(m => {
+            const isPlaying = m.playStatus !== 'not_playing';
+            const pillClass = isPlaying ? 'status-pill-playing' : 'status-pill-not-playing';
+            const pillText = isPlaying ? 'Играет' : 'Не играет';
+            const countryText = m.country ? escapeHtml(m.country) : 'Страна не указана';
+            return `
+              <div class="ios-row gap-3">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  ${buildAvatarHtml(m.name, m.photoUrl)}
+                  <div class="min-w-0">
+                    <p class="text-[15px] font-semibold truncate">${escapeHtml(m.name)}</p>
+                    <p class="text-[12px] text-[var(--text-secondary)] truncate">${countryText}</p>
+                  </div>
+                </div>
+                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${pillClass}">${pillText}</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 2. Admin Active Members Management List
+      const adminContainer = document.getElementById('adminMembersContainer');
+      if (adminContainer) {
+        if (!activeMembers.length) {
+          adminContainer.innerHTML = `<div class="p-6 text-center text-[13px] text-[var(--text-secondary)]">Список пуст</div>`;
+        } else {
+          adminContainer.innerHTML = activeMembers.map(m => {
+            const memberId = Number(m.tg_id ?? m.id);
+            const rowIsOwner = isOwner(memberId) || Boolean(m.isOwner);
+            const rowIsAdmin = Boolean(m.isAdmin) || state.admins.includes(memberId);
+            const countryText = m.country ? escapeHtml(m.country) : 'Страна не указана';
+
+            let roleBadge = '';
+            if (rowIsOwner) {
+              roleBadge = `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full badge-owner shrink-0">Владелец</span>`;
+            } else if (rowIsAdmin) {
+              roleBadge = `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full badge-admin shrink-0">Админ</span>`;
+            }
+
+            const actionsHtml = rowIsOwner
+              ? `<span class="text-[11px] font-medium text-[var(--text-muted)] shrink-0">Защищён</span>`
+              : `
+                <div class="flex flex-wrap gap-1.5 justify-end pt-2 w-full">
+                  <button onclick="toggleAdminRole(${memberId})"
+                    class="px-2.5 py-1.5 rounded-[8px] text-[12px] font-semibold ${rowIsAdmin ? 'bg-[var(--orange-soft)] text-[var(--orange)]' : 'bg-[var(--accent-soft)] text-[var(--accent)]'} active:opacity-80">
+                    ${rowIsAdmin ? 'Снять админа' : 'Сделать админом'}
+                  </button>
+                  <button onclick="banMember(${memberId})"
+                    class="px-2.5 py-1.5 rounded-[8px] text-[12px] font-semibold bg-[var(--red-soft)] text-[var(--red)] active:opacity-80">
+                    Забанить
+                  </button>
+                  <button onclick="deleteMember(${memberId})"
+                    class="px-2.5 py-1.5 rounded-[8px] text-[12px] font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)] active:opacity-80">
+                    Удалить
+                  </button>
+                </div>
+              `;
+
+            return `
+              <div class="ios-row flex-col items-stretch">
+                <div class="flex items-center justify-between gap-3 w-full">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    ${buildAvatarHtml(m.name, m.photoUrl)}
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <p class="text-[15px] font-semibold truncate">${escapeHtml(m.name)}</p>
+                        ${roleBadge}
+                      </div>
+                      <p class="text-[12px] text-[var(--text-secondary)] truncate">${countryText} · ID ${Number(m.id)}</p>
+                    </div>
+                  </div>
+                  ${rowIsOwner ? actionsHtml : ''}
+                </div>
+                ${!rowIsOwner ? actionsHtml : ''}
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 3. Admin Banned List
+      const bannedContainer = document.getElementById('adminBannedContainer');
+      if (bannedContainer) {
+        if (!bannedMembers.length) {
+          bannedContainer.innerHTML = `<div class="p-6 text-center text-[13px] text-[var(--text-secondary)]">Нет забаненных участников</div>`;
+        } else {
+          bannedContainer.innerHTML = bannedMembers.map(m => `
+            <div class="ios-row gap-3">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                ${buildAvatarHtml(m.name, m.photoUrl)}
+                <div class="min-w-0">
+                  <p class="text-[15px] font-semibold truncate">${escapeHtml(m.name)}</p>
+                  <p class="text-[12px] text-[var(--text-secondary)] truncate">ID ${Number(m.id)}</p>
+                </div>
+              </div>
+              <button onclick="unbanMember(${Number(m.tg_id ?? m.id)})"
+                class="px-3 py-1.5 rounded-[8px] text-[12px] font-semibold bg-[var(--green-soft)] text-[var(--green)] shrink-0 active:opacity-80">
+                Разбанить
+              </button>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    // =========================================================
+    // 5. MAP UPLOAD / REMOVE
+    // =========================================================
+    function renderMap() {
+      const img = document.getElementById('mapImageEl');
+      const empty = document.getElementById('mapEmptyState');
+      if (!img || !empty) return;
+      if (state.mapDataUrl) {
+        img.src = state.mapDataUrl;
+        img.classList.remove('hidden');
+        empty.classList.add('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        empty.classList.remove('hidden');
+      }
+    }
+
+    function removeMap() {
+      if (!isAdmin()) return;
+      state.mapDataUrl = '';
+      saveState();
+      renderMap();
+      showToast('Карта удалена');
+      hapticImpact('light');
+    }
+
+    const mapFileInput = document.getElementById('mapFileInput');
+    if (mapFileInput) {
+      mapFileInput.addEventListener('change', e => {
+        if (!isAdmin()) return;
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.mapDataUrl = String(reader.result || '');
+          saveState();
+          renderMap();
+          showToast('Карта загружена');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+    }
+
+    // =========================================================
+    // 6. UNIVERSAL 2.5s HOLD-TO-EDIT
+    // =========================================================
+    function applyTexts() {
+      document.querySelectorAll('[data-edit-key]').forEach(el => {
+        const key = el.dataset.editKey;
+        if (key && state.texts[key] !== undefined) {
+          el.textContent = state.texts[key];
+        }
+      });
+      updateHeaderTitle();
+    }
+
+    function applyEditModeUI() {
+      const active = isAdmin() && state.editMode;
+      document.body.classList.toggle('edit-mode-active', active);
+      const banner = document.getElementById('editModeBanner');
+      if (banner) banner.classList.toggle('hidden', !active);
+      const sw = document.getElementById('toggleEditMode');
+      if (sw) sw.classList.toggle('on', active);
+    }
+
+    function toggleEditMode() {
+      if (!isAdmin()) return;
+      state.editMode = !state.editMode;
+      saveState();
+      applyEditModeUI();
+      showToast(state.editMode ? 'Режим редактирования включён' : 'Режим редактирования выключен');
+      hapticImpact('light');
+    }
+
+    let holdTimer = null;
+    let holdRaf = null;
+    let holdStartTime = 0;
+
+    function cancelHold() {
+      clearTimeout(holdTimer);
+      cancelAnimationFrame(holdRaf);
+      holdTimer = null;
+      const wrap = document.getElementById('holdProgressWrap');
+      const circle = document.getElementById('holdProgressCircle');
+      if (wrap) wrap.classList.remove('active');
+      if (circle) circle.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
+    }
+
+    function startHold(e) {
+      if (!isAdmin() || !state.editMode) return;
+      const target = e.target.closest?.('[data-edit-key]');
+      if (!target) return;
+      const key = target.dataset.editKey;
+      if (!key) return;
+
+      cancelHold();
+      holdStartTime = performance.now();
+      const wrap = document.getElementById('holdProgressWrap');
+      const circle = document.getElementById('holdProgressCircle');
+      if (wrap) wrap.classList.add('active');
+
+      const tick = now => {
+        const progress = Math.min((now - holdStartTime) / HOLD_DURATION_MS, 1);
+        if (circle) circle.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - progress));
+        if (progress < 1) holdRaf = requestAnimationFrame(tick);
+      };
+      holdRaf = requestAnimationFrame(tick);
+
+      holdTimer = setTimeout(() => {
+        cancelHold();
+        openTextEditModal(key);
+        hapticImpact('heavy');
+      }, HOLD_DURATION_MS);
+    }
+
+    function openTextEditModal(key) {
+      editingKey = key;
+      const input = document.getElementById('textEditInput');
+      if (input) input.value = state.texts[key] ?? '';
+      document.getElementById('textEditModal')?.classList.remove('hidden');
+    }
+
+    function closeTextEditModal() {
+      editingKey = null;
+      document.getElementById('textEditModal')?.classList.add('hidden');
+    }
+
+    async function saveEditedText() {
+      if (!editingKey) return;
+      const input = document.getElementById('textEditInput');
+      if (input) {
+        state.texts[editingKey] = input.value;
+        saveState();
+        applyTexts();
+        if (typeof publishTextsStateToSupabase === 'function') {
+          await publishTextsStateToSupabase();
+        }
+        showToast('Текст обновлён');
+      }
+      closeTextEditModal();
+    }
+
+    document.addEventListener('pointerdown', startHold, { passive: true });
+    document.addEventListener('pointerup', cancelHold);
+    document.addEventListener('pointermove', cancelHold);
+    document.addEventListener('pointercancel', cancelHold);
+
+    // =========================================================
+    // 7. RENDER ALL & BOOT
+    // =========================================================
+    function renderProfile() {
+      const avatarBox = document.getElementById('profileAvatarBox');
+      if (avatarBox) avatarBox.innerHTML = buildAvatarHtml(currentUser.name, currentUser.photoUrl, 'w-12 h-12');
+
+      const nameEl = document.getElementById('profileTgName');
+      if (nameEl) nameEl.textContent = currentUser.name;
+
+      const idEl = document.getElementById('profileTgId');
+      if (idEl) idEl.textContent = `ID: ${currentUser.id}`;
+
+      const inputCountry = document.getElementById('inputCountry');
+      if (inputCountry && document.activeElement !== inputCountry) {
+        inputCountry.value = state.profile.country || '';
+      }
+      const counter = document.getElementById('countryCounter');
+      if (counter) counter.textContent = `${countGraphemes(state.profile.country || '')}/24`;
+
+      const isPlaying = state.profile.playStatus !== 'not_playing';
+      const statusPill = document.getElementById('profileStatusPill');
+      if (statusPill) {
+        statusPill.textContent = isPlaying ? 'Играет' : 'Не играет';
+        statusPill.className = `text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${isPlaying ? 'status-pill-playing' : 'status-pill-not-playing'}`;
+      }
+
+      const btnPlay = document.getElementById('btnStatusPlaying');
+      const btnNot = document.getElementById('btnStatusNotPlaying');
+      if (btnPlay) {
+        btnPlay.className = `px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all ${isPlaying ? 'bg-[#34C759] text-white' : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)]'}`;
+      }
+      if (btnNot) {
+        btnNot.className = `px-3 py-1.5 rounded-full text-[12px] font-semibold transition-all ${!isPlaying ? 'bg-[#FF3B30] text-white' : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)]'}`;
+      }
+
+      const roleBadge = document.getElementById('profileRoleBadge');
+      const headerRoleBadge = document.getElementById('headerRoleBadge');
+      const specialMenu = document.getElementById('specialMenuSection');
+
+      const userIsOwner = isOwner();
+      const userIsAdmin = isAdmin();
+
+      if (specialMenu) specialMenu.classList.toggle('hidden', !userIsAdmin);
+
+      if (roleBadge) {
+        if (userIsOwner) {
+          roleBadge.textContent = 'Владелец';
+          roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 badge-owner';
+        } else if (userIsAdmin) {
+          roleBadge.textContent = 'Админ';
+          roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 badge-admin';
+        } else {
+          roleBadge.className = 'hidden';
+        }
+      }
+
+      if (headerRoleBadge) {
+        if (userIsOwner) {
+          headerRoleBadge.textContent = 'Владелец';
+          headerRoleBadge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full badge-owner';
+        } else if (userIsAdmin) {
+          headerRoleBadge.textContent = 'Админ';
+          headerRoleBadge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full badge-admin';
+        } else {
+          headerRoleBadge.className = 'hidden';
+        }
+      }
+    }
+
+    function renderAll() {
+      applyTheme();
+      applyAnimations();
+      applyTexts();
+      applyEditModeUI();
+      renderProfile();
+      renderMembers();
+      renderMap();
+      renderWelcomeModal();
+    }
+
+    const inputCountryEl = document.getElementById('inputCountry');
+    if (inputCountryEl) {
+      inputCountryEl.addEventListener('input', e => {
+        const limited = limitGraphemes(e.target.value, 24);
+        if (e.target.value !== limited) e.target.value = limited;
+        const counter = document.getElementById('countryCounter');
+        if (counter) counter.textContent = `${countGraphemes(limited)}/24`;
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        renderAll();
+        syncTelegramBackButton();
+      });
+    } else {
+      renderAll();
+      syncTelegramBackButton();
+    }
+  </script>
+  <script>
+  const sb = window.supabase.createClient(
+    'https://cbophzwiduwxvaenzkkr.supabase.co',
+    'sb_publishable_6zTylB25uT9uGCgbzXlezA_yM2PenlB'
+  );
+
+  let remoteMapUrl = '';
+  let remoteMapVersion = '';
+  let isSyncingMembers = false;
+  let isSavingMember = false;
+
+  function setSyncStatus(message, isError = false) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = message;
+    el.style.backgroundColor = isError ? '#FF3B30' : '#1C1C1E';
+    el.classList.remove('opacity-0', 'pointer-events-none');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.add('opacity-0', 'pointer-events-none');
+      el.style.backgroundColor = '';
+    }, isError ? 3600 : 1900);
+  }
+
+  function resolveMemberIdentity() {
+    const u = window.Telegram?.WebApp?.initDataUnsafe?.user;
+    if (u && u.id) {
+      const tgId = Number(u.id);
+      const username = u.username ? String(u.username).trim() : null;
+      const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+      return {
+        tgId,
+        username,
+        displayName: username ? `@${username}` : (fullName || `Игрок ${tgId}`),
+        fullName: fullName || (username ? `@${username}` : `Игрок ${tgId}`),
+        photoUrl: u.photo_url || ''
+      };
+    }
+
+    const demoId = Number(localStorage.getItem('demo_tg_id') || 0);
+    if (demoId > 0) {
+      return {
+        tgId: demoId,
+        username: null,
+        displayName: `Игрок ${demoId}`,
+        fullName: `Игрок ${demoId}`,
+        photoUrl: ''
+      };
+    }
+
+    return {
+      tgId: Number(currentUser?.id || 100000001),
+      username: null,
+      displayName: currentUser?.name || 'Гость',
+      fullName: currentUser?.name || 'Гость',
+      photoUrl: currentUser?.photoUrl || ''
+    };
+  }
+
+  function normalizeMemberRow(row) {
+    const tgId = Number(row.tg_id ?? row.id ?? 0);
+    const rawStatus = row.play_status ?? row.status ?? row.playStatus ?? 'playing';
+    const playStatus = rawStatus === 'not_playing' ? 'not_playing' : 'playing';
+    const username = row.username ? String(row.username).replace(/^@/, '') : '';
+    const name = row.name || (username ? `@${username}` : (tgId ? `Игрок ${tgId}` : 'Игрок'));
+
+    return {
+      id: row.id ?? (tgId ? String(tgId) : ''),
+      tg_id: tgId,
+      name,
+      username: row.username || null,
+      photoUrl: row.photo_url || row.photoUrl || '',
+      country: row.country || '',
+      playStatus,
+      status: playStatus,
+      banned: Boolean(row.banned),
+      isOwner: Boolean(row.is_owner) || tgId === OWNER_ID,
+      isAdmin: Boolean(row.is_admin) || tgId === OWNER_ID,
+      updatedAt: row.updated_at || ''
+    };
+  }
+
+  function applyRemoteMapState(rawValue) {
+    const img = document.getElementById('mapImageEl');
+    const empty = document.getElementById('mapEmptyState');
+    if (!img || !empty) return;
+
+    let url = '';
+    let version = '';
+
+    if (rawValue && typeof rawValue === 'object') {
+      url = rawValue.image_url || rawValue.url || rawValue.imageUrl || '';
+      version = rawValue.updated_at || rawValue.version || '';
+    } else if (typeof rawValue === 'string') {
+      url = rawValue.trim();
+    }
+
+    if (!url) {
+      remoteMapUrl = '';
+      remoteMapVersion = '';
+      if (state.mapDataUrl) {
+        img.src = state.mapDataUrl;
+        img.classList.remove('hidden');
+        empty.classList.add('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        empty.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const ver = version || String(Date.now());
+    const isDataUrl = url.startsWith('data:');
+    const sep = url.includes('?') ? '&' : '?';
+    const finalSrc = isDataUrl ? url : `${url}${sep}v=${encodeURIComponent(ver)}`;
+
+    if (remoteMapUrl === url && remoteMapVersion === ver && !img.classList.contains('hidden')) {
+      return;
+    }
+
+    remoteMapUrl = url;
+    remoteMapVersion = ver;
+
+    img.onerror = () => {
+      img.classList.add('hidden');
+      empty.classList.remove('hidden');
+    };
+    img.onload = () => {
+      img.classList.remove('hidden');
+      empty.classList.add('hidden');
+    };
+    img.src = finalSrc;
+  }
+
+  let remoteTextsVersion = '';
+
+  function applyRemoteTextsState(rawValue) {
+    if (!rawValue || typeof rawValue !== 'object') return;
+    const incomingTexts = rawValue.texts && typeof rawValue.texts === 'object' ? rawValue.texts : rawValue;
+    const version = String(rawValue.updated_at || '');
+    if (version && version === remoteTextsVersion) return;
+    remoteTextsVersion = version;
+
+    state.texts = { ...DEFAULT_TEXTS, ...incomingTexts };
+    saveState();
+    if (typeof applyTexts === 'function') {
+      applyTexts();
+    }
+  }
+
+  async function syncTextsFromSupabase() {
+    try {
+      const { data, error } = await sb
+        .from('app_state')
+        .select('value')
+        .eq('key', 'texts_state')
+        .maybeSingle();
+
+      if (error) {
+        console.warn('[texts sync error]', error.message);
+        return;
+      }
+      if (data?.value) {
+        applyRemoteTextsState(data.value);
+      }
+    } catch (err) {
+      console.warn('[texts sync exception]', err);
+    }
+  }
+
+  async function publishTextsStateToSupabase() {
+    if (!isAdmin()) return false;
+    const payload = {
+      key: 'texts_state',
+      value: {
+        texts: { ...DEFAULT_TEXTS, ...(state.texts || {}) },
+        updated_at: new Date().toISOString()
+      }
+    };
+    const { error } = await sb
+      .from('app_state')
+      .upsert(payload, { onConflict: 'key' });
+
+    if (error) {
+      console.error('[texts upsert error]', error);
+      setSyncStatus(`Текст сохранён локально, но БД: ${error.message}`, true);
+      return false;
+    }
+    return true;
+  }
+
+  async function syncMapFromSupabase() {
+    try {
+      const { data: mapRow, error } = await sb
+        .from('app_state')
+        .select('value')
+        .eq('key', 'map_state')
+        .maybeSingle();
+
+      if (error) {
+        console.warn('[map sync error]', error.message);
+        renderMap();
+        return;
+      }
+
+      applyRemoteMapState(mapRow?.value ?? null);
+    } catch (err) {
+      console.warn('[map sync exception]', err);
+      renderMap();
+    }
+  }
+
+  async function publishMapStateToSupabase(imageUrl) {
+    const payload = {
+      key: 'map_state',
+      value: imageUrl
+        ? { image_url: imageUrl, updated_at: new Date().toISOString() }
+        : { image_url: '', updated_at: new Date().toISOString() }
+    };
+
+    const { error } = await sb
+      .from('app_state')
+      .upsert(payload, { onConflict: 'key' });
+
+    if (error) {
+      console.error('[map upsert error]', error);
+      setSyncStatus(`Карта локально, но БД: ${error.message}`, true);
+      return false;
+    }
+    return true;
+  }
+
+  let remoteBannedIds = new Set();
+
+  function renderBannedModal() {
+    const modal = document.getElementById('bannedModal');
+    if (!modal) return;
+    const me = resolveMemberIdentity();
+    const myId = Number(me.tgId || currentUser?.id || 0);
+    const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
+    const myRow = list.find(m => Number(m.tg_id ?? m.id) === myId);
+    const isBanned = Boolean(myRow?.banned) || remoteBannedIds.has(myId);
+
+    if (isBanned && !isOwner(myId)) {
+      modal.classList.remove('hidden');
+      document.getElementById('welcomeModal')?.classList.add('hidden');
+    } else {
+      modal.classList.add('hidden');
+    }
+  }
+
+  async function syncBannedTable(tgId, isBanned, memberRow = null) {
+    const numId = Number(tgId);
+    if (!numId) return;
+    try {
+      if (isBanned) {
+        const { error } = await sb.from('banned').upsert({
+          tg_id: numId,
+          name: memberRow?.name || null,
+          username: memberRow?.username || null,
+          reason: 'Заблокирован в Спецменю',
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'tg_id' });
+        if (error && !/does not exist|schema cache/i.test(error.message || '')) {
+          console.warn('[banned upsert warning]', error.message);
+        }
+      } else {
+        const { error } = await sb.from('banned').delete().eq('tg_id', numId);
+        if (error && !/does not exist|schema cache/i.test(error.message || '')) {
+          console.warn('[banned delete warning]', error.message);
+        }
+      }
+    } catch (e) {
+      console.warn('[syncBannedTable exception]', e);
+    }
+  }
+
+  async function loadBannedTableIds() {
+    try {
+      const { data, error } = await sb.from('banned').select('tg_id');
+      if (error) return;
+      remoteBannedIds = new Set((data || []).map(r => Number(r.tg_id)).filter(Boolean));
+    } catch (e) {}
+  }
+
+  window.checkBanStatusManual = async function () {
+    await syncAll();
+    const me = resolveMemberIdentity();
+    const myId = Number(me.tgId || currentUser?.id || 0);
+    const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
+    const myRow = list.find(m => Number(m.tg_id ?? m.id) === myId);
+    const isBanned = Boolean(myRow?.banned) || remoteBannedIds.has(myId);
+    showToast(isBanned ? 'Вы всё ещё заблокированы' : 'Блокировка снята');
+  };
+
+  const _origBanMember = window.banMember;
+  window.banMember = async function (id) {
+    const numId = Number(id);
+    const list = Array.isArray(window.remoteMembers) ? window.remoteMembers : state.members;
+    const target = list.find(m => Number(m.tg_id ?? m.id) === numId);
+    remoteBannedIds.add(numId);
+    if (typeof _origBanMember === 'function') await _origBanMember(numId);
+    await syncBannedTable(numId, true, target);
+    await loadBannedTableIds();
+    renderBannedModal();
+  };
+
+  const _origUnbanMember = window.unbanMember;
+  window.unbanMember = async function (id) {
+    const numId = Number(id);
+    remoteBannedIds.delete(numId);
+    if (typeof _origUnbanMember === 'function') await _origUnbanMember(numId);
+    await syncBannedTable(numId, false);
+    await loadBannedTableIds();
+    renderBannedModal();
+  };
+
+  let hadMyMemberRow = false;
+
+  function resetLocalProfileForRemovedUser(reason = 'banned') {
+    const me = resolveMemberIdentity();
+    const myId = Number(me.tgId || currentUser?.id || 0);
+    if (!myId || isOwner(myId)) return;
+
+    state.acceptedWelcome = false;
+    state.profile.country = '';
+    state.profile.playStatus = 'playing';
+    state.admins = state.admins.filter(id => Number(id) !== myId);
+    if (reason === 'deleted') {
+      state.members = state.members.filter(m => Number(m.id) !== myId);
+    } else {
+      state.members = state.members.map(m =>
+        Number(m.id) === myId ? { ...m, banned: true, isAdmin: false, country: '' } : m
+      );
+    }
+    saveState();
+
+    const inputCountry = document.getElementById('inputCountry');
+    if (inputCountry) inputCountry.value = '';
+    const counter = document.getElementById('countryCounter');
+    if (counter) counter.textContent = '0/24';
+
+    if (typeof renderProfile === 'function') renderProfile();
+    if (typeof renderWelcomeModal === 'function') renderWelcomeModal();
+    if (typeof renderBannedModal === 'function') renderBannedModal();
+  }
+
+  async function loadMembers() {
+    if (isSyncingMembers) return;
+    isSyncingMembers = true;
+    try {
+      const { data, error } = await sb
+        .from('members')
+        .select('*')
+        .order('updated_at', { ascending: false, nullsFirst: false });
+
+      if (error) {
+        console.error('[loadMembers error]', error);
+        setSyncStatus(`Ошибка загрузки участников: ${error.message}`, true);
+        return;
+      }
+
+      const normalized = (data || []).map(normalizeMemberRow);
+      window.remoteMembers = normalized;
+
+      const dbAdmins = normalized
+        .filter(m => m.isAdmin && m.tg_id)
+        .map(m => Number(m.tg_id));
+      state.admins = [...new Set(dbAdmins)];
+
+      const me = resolveMemberIdentity();
+      const myId = Number(me.tgId);
+      const myRow = normalized.find(m => Number(m.tg_id) === myId);
+
+      if (myRow) {
+        hadMyMemberRow = true;
+        if (myRow.banned && !isOwner(myId)) {
+          resetLocalProfileForRemovedUser('banned');
+        } else {
+          if (document.activeElement !== document.getElementById('inputCountry')) {
+            state.profile.country = myRow.country || state.profile.country || '';
+          }
+          state.profile.playStatus = myRow.playStatus === 'not_playing' ? 'not_playing' : 'playing';
+          saveState();
+        }
+      } else if (hadMyMemberRow && !isOwner(myId)) {
+        hadMyMemberRow = false;
+        resetLocalProfileForRemovedUser('deleted');
+      }
+
+      if (typeof renderMembers === 'function') {
+        renderMembers();
+      }
+      if (typeof renderProfile === 'function') {
+        renderProfile();
+      }
+      if (typeof renderBannedModal === 'function') {
+        renderBannedModal();
+      }
+    } finally {
+      isSyncingMembers = false;
+    }
+  }
+
+  async function saveCurrentMember() {
+    if (isSavingMember) return;
+    isSavingMember = true;
+
+    try {
+      const me = resolveMemberIdentity();
+      if (!me.tgId) return;
+
+      const countryEl = document.getElementById('inputCountry');
+      const rawCountry = countryEl && countryEl.value.trim() !== ''
+        ? countryEl.value.trim()
+        : (state?.profile?.country || '');
+      const country = limitGraphemes(rawCountry, 24);
+      const playStatus = state?.profile?.playStatus === 'not_playing' ? 'not_playing' : 'playing';
+
+      let existingId = null;
+      let existingPhotoUrl = me.photoUrl || null;
+      let existingBanned = false;
+      let existingIsAdmin = Number(me.tgId) === OWNER_ID || state.admins.includes(Number(me.tgId));
+
+      const { data: existingRow, error: lookupError } = await sb
+        .from('members')
+        .select('id, photo_url, banned, is_admin')
+        .eq('tg_id', me.tgId)
+        .maybeSingle();
+
+      if (!lookupError && existingRow) {
+        existingId = existingRow.id;
+        existingPhotoUrl = existingRow.photo_url || existingPhotoUrl;
+        existingBanned = Boolean(existingRow.banned);
+        existingIsAdmin = Boolean(existingRow.is_admin) || Number(me.tgId) === OWNER_ID;
+      }
+
+      const recordId = existingId || (crypto?.randomUUID ? crypto.randomUUID() : `${me.tgId}-${Date.now()}`);
+      const payload = {
+        id: String(recordId),
+        tg_id: me.tgId,
+        username: me.username,
+        name: me.fullName,
+        photo_url: existingPhotoUrl,
+        country,
+        play_status: playStatus,
+        status: playStatus,
+        banned: existingBanned,
+        is_owner: Number(me.tgId) === OWNER_ID,
+        is_admin: existingIsAdmin,
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await sb
+        .from('members')
+        .upsert(payload, { onConflict: 'tg_id' });
+
+      if (error) {
+        console.error('[saveCurrentMember upsert error]', error);
+        setSyncStatus(`Ошибка сохранения в БД: ${error.message}`, true);
+        return;
+      }
+
+      await loadMembers();
+    } finally {
+      isSavingMember = false;
+    }
+  }
+
+  const _origRemoveMap = window.removeMap;
+  window.removeMap = async function () {
+    if (typeof _origRemoveMap === 'function') {
+      _origRemoveMap();
+    }
+    remoteMapUrl = '';
+    remoteMapVersion = '';
+    await publishMapStateToSupabase('');
+  };
+
+  const _mapInput = document.getElementById('mapFileInput');
+  if (_mapInput) {
+    _mapInput.addEventListener('change', (e) => {
+      if (!isAdmin()) return;
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result || '');
+        if (!dataUrl) return;
+        state.mapDataUrl = dataUrl;
+        saveState();
+        applyRemoteMapState({ image_url: dataUrl, updated_at: new Date().toISOString() });
+        await publishMapStateToSupabase(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }, { capture: true });
+  }
+
+  async function syncAll() {
+    await Promise.all([syncMapFromSupabase(), syncTextsFromSupabase(), loadMembers()]);
+  }
+
+  try {
+    sb.channel('rp-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, () => {
+        syncMapFromSupabase();
+        syncTextsFromSupabase();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => {
+        loadMembers();
+      })
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('[realtime status]', status);
+        }
+      });
+  } catch (e) {
+    console.warn('[realtime init error]', e);
+  }
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('button, [role="button"]');
+    if (el && /подтвер(дить|ждаю) вход/i.test(el.textContent || '')) {
+      saveCurrentMember();
+    }
+  });
+
+  setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      syncAll();
+    }
+  }, 20000);
+
+  syncAll();
+  </script>
+</body>
+</html>

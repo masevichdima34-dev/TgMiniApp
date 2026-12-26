@@ -1600,13 +1600,16 @@ async function saveProfileCountry() {
       document.getElementById('textEditModal')?.classList.add('hidden');
     }
 
-    function saveEditedText() {
+    async function saveEditedText() {
       if (!editingKey) return;
       const input = document.getElementById('textEditInput');
       if (input) {
         state.texts[editingKey] = input.value;
         saveState();
         applyTexts();
+        if (typeof publishTextsStateToSupabase === 'function') {
+          await publishTextsStateToSupabase();
+        }
         showToast('Текст обновлён');
       }
       closeTextEditModal();
@@ -1851,6 +1854,63 @@ async function saveProfileCountry() {
       empty.classList.add('hidden');
     };
     img.src = finalSrc;
+  }
+
+  let remoteTextsVersion = '';
+
+  function applyRemoteTextsState(rawValue) {
+    if (!rawValue || typeof rawValue !== 'object') return;
+    const incomingTexts = rawValue.texts && typeof rawValue.texts === 'object' ? rawValue.texts : rawValue;
+    const version = String(rawValue.updated_at || '');
+    if (version && version === remoteTextsVersion) return;
+    remoteTextsVersion = version;
+
+    state.texts = { ...DEFAULT_TEXTS, ...incomingTexts };
+    saveState();
+    if (typeof applyTexts === 'function') {
+      applyTexts();
+    }
+  }
+
+  async function syncTextsFromSupabase() {
+    try {
+      const { data, error } = await sb
+        .from('app_state')
+        .select('value')
+        .eq('key', 'texts_state')
+        .maybeSingle();
+
+      if (error) {
+        console.warn('[texts sync error]', error.message);
+        return;
+      }
+      if (data?.value) {
+        applyRemoteTextsState(data.value);
+      }
+    } catch (err) {
+      console.warn('[texts sync exception]', err);
+    }
+  }
+
+  async function publishTextsStateToSupabase() {
+    if (!isAdmin()) return false;
+    const payload = {
+      key: 'texts_state',
+      value: {
+        texts: { ...DEFAULT_TEXTS, ...(state.texts || {}) },
+        updated_at: new Date().toISOString()
+      }
+    };
+    const { error } = await sb
+      .from('app_state')
+      .upsert(payload, { onConflict: 'key' });
+
+    if (error) {
+      console.error('[texts upsert error]', error);
+      setSyncStatus(`Текст сохранён локально, но БД: ${error.message}`, true);
+      return false;
+    }
+    return true;
   }
 
   async function syncMapFromSupabase() {
@@ -2161,13 +2221,14 @@ async function saveProfileCountry() {
   }
 
   async function syncAll() {
-    await Promise.all([syncMapFromSupabase(), loadMembers()]);
+    await Promise.all([syncMapFromSupabase(), syncTextsFromSupabase(), loadMembers()]);
   }
 
   try {
     sb.channel('rp-sync')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, () => {
         syncMapFromSupabase();
+        syncTextsFromSupabase();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => {
         loadMembers();
